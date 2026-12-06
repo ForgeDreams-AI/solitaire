@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
-    <title>Solitaire — 500 Levels</title>
+    <title>Solitaire Collection — 6 Games, 500 Levels Each</title>
     <style>
       button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
 
@@ -25,7 +25,10 @@
         --btn-border:#0d3d22;
         --slot:rgba(255,255,255,.16);
         --slot-border:rgba(255,255,255,.45);
-        --cw: clamp(40px, calc((100vw - 88px) / 7), 118px);
+        --cols:7;
+        --cwmin:40px;
+        --cwmax:118px;
+        --cw: clamp(var(--cwmin), calc((100vw - 88px) / var(--cols)), var(--cwmax));
         --ch: calc(var(--cw) * 1.42);
         --gap: clamp(5px, 1.4vw, 14px);
         --radius: calc(var(--cw) * 0.09);
@@ -70,15 +73,23 @@
       .stats b{ font-variant-numeric:tabular-nums; }
       .stats span{ opacity:.95; }
 
+      .game-title{
+        font-family:Georgia,"Times New Roman",serif; font-size:1.55rem; font-weight:700;
+        padding:0 2px 8px; display:flex; align-items:baseline; gap:12px; flex-wrap:wrap;
+      }
+      .game-title small{ font-family:inherit; font-size:.98rem; font-weight:600; opacity:.85; }
+
       /* ---------- Board ---------- */
       .board{
         background:radial-gradient(ellipse at 50% 30%, var(--felt) 0%, var(--felt-deep) 78%, var(--felt-edge) 100%);
         border-radius:22px;
         padding:14px 10px 18px;
+        position:relative;
         box-shadow:inset 0 0 0 3px rgba(255,255,255,.08), inset 0 0 60px rgba(0,0,0,.35), 0 10px 30px rgba(0,0,0,.35);
       }
+      .probe{ position:absolute; left:-9999px; top:0; visibility:hidden; pointer-events:none; }
       .top-row{
-        display:grid; grid-template-columns:repeat(7, var(--cw)); gap:var(--gap);
+        display:grid; gap:var(--gap);
         justify-content:center; margin-bottom:calc(var(--gap) + 8px);
       }
       .slot{
@@ -91,11 +102,16 @@
         font-size:calc(var(--cw) * .52); color:rgba(255,255,255,.4); font-family:Georgia,"Times New Roman",serif;
         pointer-events:none;
       }
+      .slot .ghost.gold-ghost{ color:var(--gold); }
       .slot.filled{ background:transparent; border-color:transparent; }
       .spacer{ width:var(--cw); height:var(--ch); }
+      .count-badge{
+        position:absolute; right:6px; bottom:4px; background:#fff; color:#17301f; font-weight:800;
+        border-radius:999px; padding:2px 9px; font-size:.95rem; box-shadow:0 1px 4px rgba(0,0,0,.4); z-index:5;
+      }
 
       .tableau{
-        display:grid; grid-template-columns:repeat(7, var(--cw)); gap:var(--gap);
+        display:grid; gap:var(--gap);
         justify-content:center; align-items:start;
       }
       .column{ position:relative; width:var(--cw); min-height:var(--ch); border-radius:var(--radius); }
@@ -103,6 +119,13 @@
         content:""; position:absolute; top:0; left:0; width:var(--cw); height:var(--ch);
         border-radius:var(--radius); background:var(--slot); border:2px dashed var(--slot-border);
       }
+      .stock-row{
+        display:flex; gap:calc(var(--gap) + 6px); justify-content:center; align-items:flex-start; margin-top:16px;
+      }
+      .board-caption{
+        text-align:center; font-size:1.02rem; font-weight:600; color:#fff8dc; margin-top:12px; min-height:1.2em;
+      }
+      .pyr-wrap, .peaks-wrap{ position:relative; margin:0 auto; }
 
       /* ---------- Cards ---------- */
       .card{
@@ -115,7 +138,6 @@
         border:1px solid #b9b9b9;
         touch-action:none;
       }
-      .card.static{ position:absolute; }
       .card.red{ color:var(--red); }
       .card .corner{
         position:absolute; top:3%; left:6%; text-align:center; line-height:1.02;
@@ -146,11 +168,11 @@
         outline:4px solid var(--gold); outline-offset:1px;
         box-shadow:0 0 0 3px rgba(0,0,0,.25), 0 10px 18px rgba(0,0,0,.5);
       }
+      .card.covered{ filter:brightness(.76) saturate(.8); }
       .card.hint-src{ outline:4px solid #7ee787; outline-offset:1px; }
       .slot.hint-dst{ outline:4px solid #7ee787; outline-offset:2px; }
       .card.hint-dst{ outline:4px solid #7ee787; outline-offset:1px; }
       .card.dragging{ z-index:999 !important; pointer-events:none; box-shadow:0 14px 24px rgba(0,0,0,.55); cursor:grabbing; }
-      .card.noanim{ transition:none !important; }
 
       /* waste fan */
       .waste-fan{ position:relative; width:var(--cw); height:var(--ch); }
@@ -212,6 +234,35 @@
       }
       .seg button.on{ background:#1e6b45; color:#fff; }
 
+      /* ---------- Games menu tiles ---------- */
+      .games-grid{
+        display:grid; grid-template-columns:repeat(auto-fill, minmax(215px,1fr)); gap:12px; margin-top:14px;
+      }
+      .game-tile{
+        appearance:none; text-align:left; border:2px solid #b9cfc0; background:#eef5ef; color:#17301f;
+        border-radius:16px; padding:16px 14px; cursor:pointer; font:inherit; min-height:132px;
+      }
+      .game-tile:active{ transform:translateY(1px); }
+      .game-tile.current{ border-color:var(--gold-deep); background:#fff7dd; }
+      .game-tile .t-art{ display:flex; gap:0; height:44px; align-items:flex-start; margin-bottom:8px; }
+      .game-tile .mini-card{
+        width:30px; height:42px; border-radius:5px; border:1.5px solid #fff;
+        background:repeating-linear-gradient(45deg, #2b5ea7 0 5px, #24538f 5px 10px);
+        box-shadow:0 2px 4px rgba(0,0,0,.3);
+      }
+      .game-tile .mini-card.face{
+        background:#fff; border-color:#b9b9b9; color:#1c2430;
+        display:flex; align-items:center; justify-content:center;
+        font-family:Georgia,"Times New Roman",serif; font-weight:700; font-size:1.05rem;
+      }
+      .game-tile .mini-card.face.red{ color:var(--red); }
+      .game-tile .mini-card:nth-child(1){ transform:rotate(-9deg); }
+      .game-tile .mini-card:nth-child(2){ transform:translateX(-7px) rotate(0deg); z-index:2; }
+      .game-tile .mini-card:nth-child(3){ transform:translateX(-14px) rotate(9deg); }
+      .game-tile .t-name{ font-family:Georgia,"Times New Roman",serif; font-size:1.35rem; font-weight:700; display:block; }
+      .game-tile .t-blurb{ display:block; font-size:.98rem; line-height:1.4; margin-top:4px; }
+      .game-tile .t-prog{ display:block; margin-top:8px; font-weight:700; color:#14512f; font-size:.95rem; }
+
       /* win banner */
       .win-stars{ font-size:2.2rem; text-align:center; letter-spacing:.2em; }
       .confetti{ position:fixed; top:-20px; z-index:200; pointer-events:none; border-radius:3px; animation:fall linear forwards; }
@@ -227,6 +278,7 @@
     <div class="wrap">
       <div class="topbar">
         <div class="level-group">
+          <button class="big-btn level-btn" id="gamesBtn">♠♥ Games</button>
           <button class="big-btn" id="prevBtn" aria-label="Previous level">‹ Prev</button>
           <button class="big-btn level-btn" id="levelBtn">Level 1</button>
           <button class="big-btn" id="nextBtn" aria-label="Next level">Next ›</button>
@@ -238,17 +290,11 @@
         </div>
       </div>
 
+      <div class="game-title"><span id="gameName">Klondike</span><small id="gameProg"></small></div>
+
       <div class="board" id="board">
-        <div class="top-row">
-          <div class="slot" id="stockSlot" data-drop="stock" role="button" aria-label="Card pile — tap to draw"></div>
-          <div class="waste-fan" id="wasteFan" data-drop="waste"></div>
-          <div class="spacer"></div>
-          <div class="slot foundation" data-drop="foundation" data-idx="0"><div class="ghost">♠</div></div>
-          <div class="slot foundation" data-drop="foundation" data-idx="1"><div class="ghost">♥</div></div>
-          <div class="slot foundation" data-drop="foundation" data-idx="2"><div class="ghost">♦</div></div>
-          <div class="slot foundation" data-drop="foundation" data-idx="3"><div class="ghost">♣</div></div>
-        </div>
-        <div class="tableau" id="tableau"></div>
+        <div class="slot probe" id="probe" aria-hidden="true"></div>
+        <div id="boardInner"></div>
       </div>
 
       <div class="message" id="message">Tap the card pile to turn a card over.</div>
@@ -262,10 +308,22 @@
       <button class="big-btn" id="helpBtn">How to play</button>
     </div>
 
+    <!-- Games menu -->
+    <div class="overlay" id="gamesOverlay" role="dialog" aria-label="Choose a game">
+      <div class="sheet">
+        <h2>Pick a game</h2>
+        <p>Six kinds of solitaire, each with its own 500 levels. Every level is always the same shuffle, so you can come back to a tricky one and try again. Finished levels earn a gold star.</p>
+        <div class="games-grid" id="gamesGrid"></div>
+        <div class="row">
+          <button class="light-btn" id="closeGamesBtn">Back to the game</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Level picker -->
     <div class="overlay" id="levelOverlay" role="dialog" aria-label="Choose a level">
       <div class="sheet">
-        <h2>Pick a level</h2>
+        <h2 id="levelPickerTitle">Pick a level</h2>
         <p>There are 500 levels. Every level is its own shuffle of the cards, and it's always the same shuffle — so you can come back to a tricky one and try again. Finished levels get a gold star.</p>
         <div class="row">
           <label for="jumpInput" style="font-weight:700; font-size:1.05rem;">Go to level:</label>
@@ -281,21 +339,15 @@
     <!-- Help -->
     <div class="overlay" id="helpOverlay" role="dialog" aria-label="How to play">
       <div class="sheet">
-        <h2>How to play</h2>
-        <ul class="help-list">
-          <li><b>Goal:</b> build all four piles in the top-right corner from Ace up to King, one pile for each suit (♠ ♥ ♦ ♣).</li>
-          <li><b>Tap the pile</b> on the top-left to turn over a new card.</li>
-          <li><b>To move a card:</b> tap the card, then tap where you want it to go. You can also drag cards with your finger.</li>
-          <li><b>Double-tap</b> a card and it will jump to a top pile by itself if it fits.</li>
-          <li><b>In the columns,</b> stack cards going down, taking turns red and black: a red 7 goes on a black 8, and so on. Only a King can go in an empty column.</li>
-          <li><b>Stuck?</b> Tap <b>Hint</b> and the game will show you a move. Tap <b>Undo</b> to take a move back.</li>
-          <li><b>Cards you turn over:</b>
-            <span class="seg" style="margin-left:6px; vertical-align:middle;">
-              <button id="draw1Btn" class="on">1 at a time</button>
-              <button id="draw3Btn">3 at a time</button>
-            </span>
-          </li>
-        </ul>
+        <h2 id="helpTitle">How to play</h2>
+        <div id="helpBody"></div>
+        <div class="row" id="drawRow" style="display:none;">
+          <span style="font-weight:700; font-size:1.05rem;">Cards you turn over:</span>
+          <span class="seg">
+            <button id="draw1Btn" class="on">1 at a time</button>
+            <button id="draw3Btn">3 at a time</button>
+          </span>
+        </div>
         <div class="row">
           <button class="dark-btn" id="closeHelpBtn">Got it — back to the game</button>
         </div>
@@ -318,8 +370,9 @@
 
     <script>
       "use strict";
-      /* ================= Solitaire — 500 levels =================
-         Classic Klondike. Each level number is the seed for its shuffle,
+      /* ================= Solitaire Collection =================
+         Six games — Klondike, Spider, FreeCell, Pyramid, TriPeaks, Yukon —
+         each with 500 levels. A level number is the seed for its shuffle,
          so Level 42 is always the same deal, on every visit.
          Progress (finished levels) is kept for this visit only. */
 
@@ -332,16 +385,23 @@
       var RANKS = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
       var MAX_LEVEL = 500;
 
-      var level = 1;
-      var stock = [], waste = [], foundations = [[],[],[],[]], tableau = [[],[],[],[],[],[],[]];
-      var selected = null;         // {type:'waste'|'tableau'|'foundation', pile, index}
+      var currentId = "klondike";
+      var progress = {};           // gameId -> { level, done: {} }
+      var S = null;                // active game's state (plain data, JSON-safe)
+      var sel = null;              // active game's current selection
       var undoStack = [];
       var moves = 0, score = 0, seconds = 0, timerId = null, playing = false, won = false;
-      var drawCount = 1;
-      var completed = {};          // level -> true (this visit)
-      var hintPair = null;         // {srcEl info, dstKey}
+      var drawCount = 1;           // Klondike only
+      var hintInfo = null;         // { text, src:{loc,pile,index}, dst:{drop,pile}, stock:bool }
       var lastTap = { id: null, time: 0 };
+      var lastDragEnd = 0;
 
+      var boardEl = document.getElementById("board");
+      var boardInner = document.getElementById("boardInner");
+      var probeEl = document.getElementById("probe");
+      var msgEl = document.getElementById("message");
+
+      /* ---------------- Shared helpers ---------------- */
       function mulberry32(a){
         return function(){
           a |= 0; a = a + 0x6D2B79F5 | 0;
@@ -350,33 +410,66 @@
           return ((t ^ t >>> 14) >>> 0) / 4294967296;
         };
       }
-
-      function newGame(lv){
-        level = Math.min(MAX_LEVEL, Math.max(1, lv));
-        var rng = mulberry32(level * 2654435761 % 4294967296);
-        var deck = [];
-        for (var s = 0; s < 4; s++) for (var r = 1; r <= 13; r++)
-          deck.push({ suit: s, rank: r, faceUp: false, id: s * 13 + r });
-        // Fisher–Yates with the level's seed
+      function seedFor(id, lv){
+        var h = 2166136261, s = id + ":" + lv;
+        for (var i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+        return h >>> 0;
+      }
+      function shuffle(deck, rng){
         for (var i = deck.length - 1; i > 0; i--){
           var j = Math.floor(rng() * (i + 1));
           var tmp = deck[i]; deck[i] = deck[j]; deck[j] = tmp;
         }
-        tableau = [[],[],[],[],[],[],[]];
-        var k = 0;
-        for (var col = 0; col < 7; col++){
-          for (var n = 0; n <= col; n++){
-            var c = deck[k++]; c.faceUp = (n === col); tableau[col].push(c);
-          }
+        return deck;
+      }
+      function freshDeck(){
+        var deck = [];
+        for (var s = 0; s < 4; s++) for (var r = 1; r <= 13; r++)
+          deck.push({ suit: s, rank: r, faceUp: false, id: s * 13 + r });
+        return deck;
+      }
+      function isRed(card){ return SUITS[card.suit].color === "red"; }
+      function cardName(c){ return RANKS[c.rank - 1] + " of " + SUITS[c.suit].name; }
+      function fmtTime(s){ return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
+      function pi(v){ var n = parseInt(v, 10); return isNaN(n) ? 0 : n; }
+      function setMessage(t){ msgEl.textContent = t; }
+      function cwPx(){ var w = probeEl.getBoundingClientRect().width; return w > 0 ? w : 80; }
+      function gapPx(){ return Math.max(3, Math.min(14, window.innerWidth * 0.014)); }
+
+      function canStackOnTableau(moving, destTop){
+        if (!destTop) return moving.rank === 13;               // only a King fills an empty column
+        return destTop.faceUp && moving.rank === destTop.rank - 1 && isRed(moving) !== isRed(destTop);
+      }
+      function canStackOnFoundation(moving, pile){
+        if (pile.length === 0) return moving.rank === 1;
+        var top = pile[pile.length - 1];
+        return moving.suit === top.suit && moving.rank === top.rank + 1;
+      }
+      function foundationIndexFor(piles, card){
+        for (var i = 0; i < 4; i++)
+          if (piles[i].length && piles[i][0].suit === card.suit) return i;
+        for (var i = 0; i < 4; i++)
+          if (piles[i].length === 0) return i;
+        return -1;
+      }
+      function validAltSequence(pile, index){
+        if (!pile[index] || !pile[index].faceUp) return false;
+        for (var i = index; i < pile.length - 1; i++){
+          var a = pile[i], b = pile[i + 1];
+          if (!(b.rank === a.rank - 1 && isRed(a) !== isRed(b))) return false;
         }
-        stock = deck.slice(k); waste = [];
-        foundations = [[],[],[],[]];
-        selected = null; undoStack = []; moves = 0; score = 0; seconds = 0; won = false; hintPair = null;
-        playing = true;
-        startTimer();
-        setMessage(level === 1
-          ? "Welcome! Tap the card pile (top-left) to turn a card over."
-          : "Level " + level + " — good luck! Tap the card pile to start.");
+        return true;
+      }
+
+      function snapshot(){
+        undoStack.push(JSON.stringify({ S: S, moves: moves, score: score }));
+        if (undoStack.length > 300) undoStack.shift();
+      }
+      function undo(){
+        if (!undoStack.length) return;
+        var s = JSON.parse(undoStack.pop());
+        S = s.S; moves = s.moves; score = s.score; sel = null; won = false; playing = true;
+        setMessage("Took that move back.");
         render();
       }
 
@@ -387,149 +480,21 @@
         }, 1000);
       }
 
-      /* ---------------- Rules ---------------- */
-      function isRed(card){ return SUITS[card.suit].color === "red"; }
-      function canStackOnTableau(moving, destTop){
-        if (!destTop) return moving.rank === 13;               // only a King fills an empty column
-        return destTop.faceUp && moving.rank === destTop.rank - 1 && isRed(moving) !== isRed(destTop);
-      }
-      function canStackOnFoundation(moving, pile){
-        if (pile.length === 0) return moving.rank === 1 && true; // Ace first — suit fixed by pile below
-        var top = pile[pile.length - 1];
-        return moving.suit === top.suit && moving.rank === top.rank + 1;
-      }
-      function foundationIndexFor(card){
-        // Each foundation pile belongs to the suit of its first card; empty piles accept any Ace,
-        // but keep one pile per suit: prefer the pile already holding this suit.
-        for (var i = 0; i < 4; i++)
-          if (foundations[i].length && foundations[i][0].suit === card.suit) return i;
-        for (var i = 0; i < 4; i++)
-          if (foundations[i].length === 0) return i;
-        return -1;
-      }
-      function validTableauSequence(pile, index){
-        for (var i = index; i < pile.length - 1; i++){
-          var a = pile[i], b = pile[i + 1];
-          if (!(b.rank === a.rank - 1 && isRed(a) !== isRed(b))) return false;
-        }
-        return pile[index].faceUp;
-      }
-
-      function getStack(sel){
-        if (sel.type === "waste") return waste.length ? [waste[waste.length - 1]] : [];
-        if (sel.type === "foundation"){ var p = foundations[sel.pile]; return p.length ? [p[p.length - 1]] : []; }
-        return tableau[sel.pile].slice(sel.index);
-      }
-      function removeStack(sel, count){
-        if (sel.type === "waste") return waste.splice(waste.length - count, count);
-        if (sel.type === "foundation") return foundations[sel.pile].splice(foundations[sel.pile].length - count, count);
-        return tableau[sel.pile].splice(sel.index, count);
-      }
-
-      function snapshot(){
-        undoStack.push(JSON.stringify({ stock: stock, waste: waste, foundations: foundations, tableau: tableau, moves: moves, score: score }));
-        if (undoStack.length > 300) undoStack.shift();
-      }
-      function undo(){
-        if (!undoStack.length) return;
-        var s = JSON.parse(undoStack.pop());
-        stock = s.stock; waste = s.waste; foundations = s.foundations; tableau = s.tableau;
-        moves = s.moves; score = s.score; selected = null; won = false; playing = true;
-        setMessage("Took that move back.");
-        render();
-      }
-
-      function afterMove(movedFromTableau){
-        // Flip a newly exposed tableau card
-        for (var i = 0; i < 7; i++){
-          var p = tableau[i];
-          if (p.length && !p[p.length - 1].faceUp){ p[p.length - 1].faceUp = true; score += 5; }
-        }
-        moves++;
-        selected = null; hintPair = null;
-        checkWin();
-        updateAutoBtn();
-        render();
-      }
-
-      function tryMoveTo(sel, destType, destPile){
-        var stackCards = getStack(sel);
-        if (!stackCards.length) return false;
-        var moving = stackCards[0];
-        if (destType === "tableau"){
-          if (sel.type === "tableau" && sel.pile === destPile) return false;
-          var dest = tableau[destPile];
-          var destTop = dest.length ? dest[dest.length - 1] : null;
-          if (!canStackOnTableau(moving, destTop)) return false;
-          snapshot();
-          var cards = removeStack(sel, stackCards.length);
-          for (var i = 0; i < cards.length; i++) dest.push(cards[i]);
-          if (sel.type === "waste") score += 5;
-          if (sel.type === "foundation") score = Math.max(0, score - 15);
-          afterMove();
-          return true;
-        }
-        if (destType === "foundation"){
-          if (stackCards.length !== 1) return false;
-          if (sel.type === "foundation") return false;
-          var fi = foundationIndexFor(moving);
-          if (fi !== destPile && destPile !== undefined && foundations[destPile].length && foundations[destPile][0].suit !== moving.suit) return false;
-          var target = (destPile !== undefined && destPile !== null) ? destPile : fi;
-          if (target < 0 || !canStackOnFoundation(moving, foundations[target])) return false;
-          // If an empty pile was tapped but the suit already has a pile, redirect there
-          if (foundations[target].length === 0 && fi >= 0 && foundations[fi].length) target = fi;
-          if (!canStackOnFoundation(moving, foundations[target])) return false;
-          snapshot();
-          var one = removeStack(sel, 1);
-          foundations[target].push(one[0]);
-          score += 10;
-          afterMove();
-          return true;
-        }
-        return false;
-      }
-
-      function autoToFoundation(sel){
-        var stackCards = getStack(sel);
-        if (stackCards.length !== 1) return false;
-        return tryMoveTo(sel, "foundation", foundationIndexFor(stackCards[0]));
-      }
-
-      function drawStock(){
+      function onWin(bonus){
         if (won) return;
-        snapshot();
-        if (stock.length){
-          var n = Math.min(drawCount, stock.length);
-          for (var i = 0; i < n; i++){ var c = stock.pop(); c.faceUp = true; waste.push(c); }
-          moves++;
-        } else if (waste.length){
-          stock = waste.reverse(); waste = [];
-          for (var j = 0; j < stock.length; j++) stock[j].faceUp = false;
-          moves++;
-          setMessage("Shuffled the pile back in. Keep going!");
-        }
-        selected = null; hintPair = null;
-        updateAutoBtn();
+        won = true; playing = false;
+        progress[currentId].done[progress[currentId].level] = true;
+        score += bonus;
         render();
-      }
-
-      function checkWin(){
-        var total = 0;
-        for (var i = 0; i < 4; i++) total += foundations[i].length;
-        if (total === 52 && !won){
-          won = true; playing = false;
-          completed[level] = true;
-          score += 500;
-          render();
-          celebrate();
-          document.getElementById("winTitle").textContent =
-            level >= MAX_LEVEL ? "You finished all 500 levels!" : "Level " + level + " — you did it! 🎉";
-          document.getElementById("winText").textContent =
-            "Finished in " + moves + " moves and " + fmtTime(seconds) + ". " +
-            (level >= MAX_LEVEL ? "Every single level, done. Amazing!" : "Ready for Level " + (level + 1) + "?");
-          document.getElementById("nextLevelBtn").style.display = level >= MAX_LEVEL ? "none" : "";
-          setTimeout(function(){ document.getElementById("winOverlay").classList.add("open"); }, 650);
-        }
+        celebrate();
+        var lv = progress[currentId].level, g = GAMES[currentId];
+        document.getElementById("winTitle").textContent =
+          lv >= MAX_LEVEL ? "You finished all 500 " + g.name + " levels!" : g.name + " Level " + lv + " — you did it! 🎉";
+        document.getElementById("winText").textContent =
+          "Finished in " + moves + " moves and " + fmtTime(seconds) + ". " +
+          (lv >= MAX_LEVEL ? "Every single level, done. Amazing!" : "Ready for Level " + (lv + 1) + "?");
+        document.getElementById("nextLevelBtn").style.display = lv >= MAX_LEVEL ? "none" : "";
+        setTimeout(function(){ document.getElementById("winOverlay").classList.add("open"); }, 650);
       }
 
       function celebrate(){
@@ -549,311 +514,1524 @@
         }
       }
 
-      /* ---------------- Hints & auto-finish ---------------- */
-      function findMove(){
-        var i, j;
-        // waste -> foundation / tableau
-        if (waste.length){
-          var w = { type: "waste" };
-          var wc = waste[waste.length - 1];
-          var fi = foundationIndexFor(wc);
-          if (fi >= 0 && canStackOnFoundation(wc, foundations[fi])) return { sel: w, destType: "foundation", destPile: fi, text: "Move the " + cardName(wc) + " up to the top pile." };
-          for (j = 0; j < 7; j++){
-            var dt = tableau[j].length ? tableau[j][tableau[j].length - 1] : null;
-            if (canStackOnTableau(wc, dt)) return { sel: w, destType: "tableau", destPile: j, text: "Put the " + cardName(wc) + " on the " + (dt ? cardName(dt) : "empty column") + "." };
-          }
-        }
-        // tableau -> foundation, then tableau -> tableau (prefer moves that flip a card)
-        for (i = 0; i < 7; i++){
-          var p = tableau[i];
-          if (!p.length) continue;
-          var top = p[p.length - 1];
-          var fi2 = foundationIndexFor(top);
-          if (fi2 >= 0 && canStackOnFoundation(top, foundations[fi2]))
-            return { sel: { type: "tableau", pile: i, index: p.length - 1 }, destType: "foundation", destPile: fi2, text: "Move the " + cardName(top) + " up to the top pile." };
-        }
-        var best = null;
-        for (i = 0; i < 7; i++){
-          var src = tableau[i];
-          for (var idx = 0; idx < src.length; idx++){
-            if (!src[idx].faceUp || !validTableauSequence(src, idx)) continue;
-            var moving = src[idx];
-            for (j = 0; j < 7; j++){
-              if (j === i) continue;
-              var dest = tableau[j];
-              var dTop = dest.length ? dest[dest.length - 1] : null;
-              if (!canStackOnTableau(moving, dTop)) continue;
-              if (!dTop && idx === 0) continue; // moving a whole King column to an empty column gains nothing
-              var flips = idx > 0 && !src[idx - 1].faceUp;
-              var cand = { sel: { type: "tableau", pile: i, index: idx }, destType: "tableau", destPile: j,
-                           text: "Move the " + cardName(moving) + " onto the " + (dTop ? cardName(dTop) : "empty column") + "." };
-              if (flips) return cand;
-              if (!best) best = cand;
-            }
-          }
-        }
-        if (best) return best;
-        if (stock.length) return { sel: null, destType: "stock", text: "Turn over a new card from the pile." };
-        if (waste.length && !stock.length) return { sel: null, destType: "stock", text: "Tap the empty pile to shuffle the cards back in." };
-        return null;
-      }
-
-      function showHint(){
-        var h = findMove();
-        if (!h){ setMessage("No moves left on this one — tap Restart to try this level again, or pick another level."); return; }
-        hintPair = h;
-        setMessage("Hint: " + h.text);
-        render();
-        setTimeout(function(){ hintPair = null; render(); }, 2600);
-      }
-
-      function canAutoFinish(){
-        if (stock.length || waste.length) return false;
-        for (var i = 0; i < 7; i++)
-          for (var j = 0; j < tableau[i].length; j++)
-            if (!tableau[i][j].faceUp) return false;
-        return true;
-      }
-      function updateAutoBtn(){
-        document.getElementById("autoBtn").style.display = (!won && canAutoFinish()) ? "" : "none";
-      }
-      function autoFinish(){
-        var step = function(){
-          if (won) return;
-          for (var i = 0; i < 7; i++){
-            var p = tableau[i];
-            if (p.length){
-              var top = p[p.length - 1];
-              var fi = foundationIndexFor(top);
-              if (fi >= 0 && canStackOnFoundation(top, foundations[fi])){
-                tryMoveTo({ type: "tableau", pile: i, index: p.length - 1 }, "foundation", fi);
-                setTimeout(step, 130);
-                return;
-              }
-            }
-          }
-        };
-        step();
-      }
-
-      function cardName(c){ return RANKS[c.rank - 1] + " of " + SUITS[c.suit].name; }
-      function fmtTime(s){ return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
-
-      /* ---------------- Rendering ---------------- */
-      var boardEl = document.getElementById("board");
-      var stockSlot = document.getElementById("stockSlot");
-      var wasteFan = document.getElementById("wasteFan");
-      var tableauEl = document.getElementById("tableau");
-      var msgEl = document.getElementById("message");
-
-      function setMessage(t){ msgEl.textContent = t; }
-      function updateStats(){
-        document.getElementById("statMoves").textContent = moves;
-        document.getElementById("statScore").textContent = score;
-        document.getElementById("statTime").textContent = fmtTime(seconds);
-        document.getElementById("levelBtn").textContent = "Level " + level + (completed[level] ? " ⭐" : "");
-        document.getElementById("prevBtn").disabled = level <= 1;
-        document.getElementById("nextBtn").disabled = level >= MAX_LEVEL;
-        document.getElementById("undoBtn").disabled = !undoStack.length;
-      }
-
+      /* ---------------- Rendering helpers ---------------- */
       function makeCardEl(card, opts){
         opts = opts || {};
         var el = document.createElement("div");
-        el.className = "card" + (SUITS[card.suit].color === "red" ? " red" : "");
+        if (!card.faceUp){
+          el.className = "card back";
+          el.setAttribute("aria-label", "Face-down card");
+        } else {
+          el.className = "card" + (isRed(card) ? " red" : "");
+          el.setAttribute("aria-label", cardName(card));
+          var rank = RANKS[card.rank - 1], sym = SUITS[card.suit].sym;
+          var corner = '<div class="corner"><span class="rank">' + rank + '</span><span class="suit">' + sym + '</span></div>';
+          var corner2 = '<div class="corner br"><span class="rank">' + rank + '</span><span class="suit">' + sym + '</span></div>';
+          var middle;
+          if (card.rank === 1) middle = '<div class="pip">' + sym + '</div>';
+          else if (card.rank > 10) middle = '<div class="face-letter">' + rank + '</div><div class="pip" style="font-size:calc(var(--cw)*.3); padding-top:52%;">' + sym + '</div>';
+          else middle = '<div class="pip">' + sym + '</div>';
+          el.innerHTML = corner + middle + corner2;
+        }
         el.dataset.cardId = card.id;
-        if (!card.faceUp){ el.className = "card back"; el.setAttribute("aria-label", "Face-down card"); return el; }
-        var rank = RANKS[card.rank - 1], sym = SUITS[card.suit].sym;
-        el.setAttribute("aria-label", cardName(card));
-        var corner = '<div class="corner"><span class="rank">' + rank + '</span><span class="suit">' + sym + '</span></div>';
-        var corner2 = '<div class="corner br"><span class="rank">' + rank + '</span><span class="suit">' + sym + '</span></div>';
-        var middle;
-        if (card.rank === 1) middle = '<div class="pip">' + sym + '</div>';
-        else if (card.rank > 10) middle = '<div class="face-letter">' + rank + '</div><div class="pip" style="font-size:calc(var(--cw)*.3); padding-top:52%;">' + sym + '</div>';
-        else middle = '<div class="pip">' + sym + '</div>';
-        el.innerHTML = corner + middle + corner2;
+        if (opts.loc) { el.dataset.loc = opts.loc; el.dataset.pile = opts.pile; el.dataset.index = opts.index; }
         if (opts.selected) el.classList.add("selected");
+        if (opts.covered) el.classList.add("covered");
         if (opts.hintSrc) el.classList.add("hint-src");
         if (opts.hintDst) el.classList.add("hint-dst");
         return el;
       }
-
-      function isSelected(type, pile, index){
-        return selected && selected.type === type && selected.pile === pile && selected.index === index;
+      function makeSlot(drop, pile, ghostSym){
+        var el = document.createElement("div");
+        el.className = "slot";
+        el.dataset.drop = drop;
+        el.dataset.pile = pile;
+        if (ghostSym){
+          var g = document.createElement("div");
+          g.className = "ghost"; g.textContent = ghostSym;
+          el.appendChild(g);
+        }
+        return el;
       }
-      function isHintSrc(type, pile, index){
-        return hintPair && hintPair.sel && hintPair.sel.type === type && hintPair.sel.pile === pile && hintPair.sel.index === index;
+      function stockSlotEl(count, recycle){
+        var el = makeSlot("stock", 0, null);
+        el.setAttribute("role", "button");
+        el.setAttribute("aria-label", "Card pile — tap to draw");
+        if (count > 0){
+          el.classList.add("filled");
+          var back = makeCardEl({ faceUp: false, suit: 0, rank: 1, id: -1 });
+          back.style.left = "0"; back.style.top = "0";
+          el.appendChild(back);
+          var badge = document.createElement("div");
+          badge.className = "count-badge"; badge.textContent = count;
+          el.appendChild(badge);
+        } else {
+          var g = document.createElement("div");
+          g.className = "ghost"; g.textContent = recycle ? "↻" : "✓";
+          el.appendChild(g);
+        }
+        if (hintInfo && hintInfo.stock) el.classList.add("hint-dst");
+        return el;
       }
-      function cwPx(){ return stockSlot.getBoundingClientRect().width; }
+      function hintSrcIs(loc, pile, index){
+        return !!(hintInfo && hintInfo.src && hintInfo.src.loc === loc && hintInfo.src.pile === pile &&
+          (hintInfo.src.index === undefined || hintInfo.src.index === index));
+      }
+      function hintDstIs(drop, pile){
+        return !!(hintInfo && hintInfo.dst && hintInfo.dst.drop === drop && hintInfo.dst.pile === pile);
+      }
+      // Renders one tableau-style column of stacked cards into a .column element.
+      function renderColumn(pileArr, colIdx, opts){
+        opts = opts || {};
+        var colEl = document.createElement("div");
+        colEl.className = "column" + (pileArr.length ? "" : " empty-col");
+        colEl.dataset.drop = "tableau"; colEl.dataset.pile = colIdx;
+        var cw = cwPx(), ch = cw * 1.42;
+        var downStep = opts.downStep || 0.14, upStep = opts.upStep || 0.30;
+        var y = 0;
+        pileArr.forEach(function(card, idx){
+          var el = makeCardEl(card, {
+            loc: "tableau", pile: colIdx, index: idx,
+            selected: opts.isSelected ? opts.isSelected(colIdx, idx) : false,
+            hintSrc: hintSrcIs("tableau", colIdx, idx),
+            hintDst: hintDstIs("tableau", colIdx) && idx === pileArr.length - 1
+          });
+          el.style.top = y + "px"; el.style.left = "0"; el.style.zIndex = idx + 1;
+          colEl.appendChild(el);
+          y += ch * (card.faceUp ? upStep : downStep);
+        });
+        colEl.style.height = (pileArr.length ? (y - ch * (pileArr[pileArr.length - 1].faceUp ? upStep : downStep) + ch) : ch) + "px";
+        return colEl;
+      }
+      function renderFoundations(piles, opts){
+        opts = opts || {};
+        var frag = document.createDocumentFragment();
+        for (var i = 0; i < 4; i++){
+          (function(idx){
+            var pile = piles[idx];
+            var slotEl;
+            if (!pile.length){
+              slotEl = makeSlot("foundation", idx, SUITS[idx].sym);
+            } else {
+              slotEl = makeSlot("foundation", idx, null);
+              slotEl.classList.add("filled");
+              var top = pile[pile.length - 1];
+              var el = makeCardEl(top, {
+                loc: "foundation", pile: idx, index: pile.length - 1,
+                selected: opts.isSelected ? opts.isSelected(idx) : false,
+                hintDst: hintDstIs("foundation", idx)
+              });
+              el.style.left = "0"; el.style.top = "0";
+              slotEl.appendChild(el);
+            }
+            if (hintDstIs("foundation", idx)) slotEl.classList.add("hint-dst");
+            frag.appendChild(slotEl);
+          })(i);
+        }
+        return frag;
+      }
+      function gridRow(cols){
+        var el = document.createElement("div");
+        el.className = "top-row";
+        el.style.gridTemplateColumns = "repeat(" + cols + ", var(--cw))";
+        return el;
+      }
+      function gridTableau(cols){
+        var el = document.createElement("div");
+        el.className = "tableau";
+        el.style.gridTemplateColumns = "repeat(" + cols + ", var(--cw))";
+        return el;
+      }
+      function spacerEl(){
+        var d = document.createElement("div");
+        d.className = "spacer";
+        return d;
+      }
 
       function render(){
+        GAMES[currentId].draw();
         updateStats();
-        /* stock */
-        stockSlot.innerHTML = "";
-        stockSlot.classList.toggle("filled", stock.length > 0);
-        if (stock.length){
-          var back = makeCardEl({ faceUp: false, suit: 0, rank: 1, id: -1 });
-          back.style.position = "absolute"; back.style.left = "0"; back.style.top = "0";
-          stockSlot.appendChild(back);
-          var count = document.createElement("div");
-          count.style.cssText = "position:absolute;right:6px;bottom:4px;background:#fff;color:#17301f;font-weight:800;border-radius:999px;padding:2px 9px;font-size:.95rem;box-shadow:0 1px 4px rgba(0,0,0,.4);";
-          count.textContent = stock.length;
-          stockSlot.appendChild(count);
-        } else {
-          var g = document.createElement("div"); g.className = "ghost"; g.textContent = waste.length ? "↻" : "✓";
-          stockSlot.appendChild(g);
+        updateAutoBtn();
+      }
+      function updateStats(){
+        var P = progress[currentId], lv = P.level;
+        document.getElementById("statMoves").textContent = moves;
+        document.getElementById("statScore").textContent = score;
+        document.getElementById("statTime").textContent = fmtTime(seconds);
+        document.getElementById("levelBtn").textContent = "Level " + lv + (P.done[lv] ? " ⭐" : "");
+        document.getElementById("gameName").textContent = GAMES[currentId].name;
+        var doneCount = Object.keys(P.done).length;
+        document.getElementById("gameProg").textContent = doneCount ? "⭐ " + doneCount + " of 500 levels finished" : "";
+        document.getElementById("prevBtn").disabled = lv <= 1;
+        document.getElementById("nextBtn").disabled = lv >= MAX_LEVEL;
+        document.getElementById("undoBtn").disabled = !undoStack.length;
+      }
+      function updateAutoBtn(){
+        var m = GAMES[currentId];
+        var show = !won && m.canAuto && m.canAuto();
+        document.getElementById("autoBtn").style.display = show ? "" : "none";
+      }
+      function showHint(){
+        var h = GAMES[currentId].findHint();
+        if (!h){
+          setMessage(GAMES[currentId].noMovesText || "No moves left on this one — tap Restart to try this level again, or pick another level.");
+          return;
         }
-        /* waste */
-        wasteFan.innerHTML = "";
-        var show = waste.slice(-3);
-        var cw = cwPx() || 80;
-        show.forEach(function(card, i){
-          var isTop = i === show.length - 1;
-          var el = makeCardEl(card, { selected: isTop && isSelected("waste"), hintSrc: isTop && hintPair && hintPair.sel && hintPair.sel.type === "waste" });
-          el.style.left = (i * cw * 0.22) + "px";
-          el.style.top = "0"; el.style.zIndex = i + 1;
-          el.dataset.loc = "waste";
-          wasteFan.appendChild(el);
-        });
-        /* foundations */
-        document.querySelectorAll(".slot.foundation").forEach(function(slotEl){
-          var idx = parseInt(slotEl.dataset.idx, 10);
-          slotEl.innerHTML = "";
-          var pile = foundations[idx];
-          slotEl.classList.toggle("filled", pile.length > 0);
-          if (!pile.length){
-            var gh = document.createElement("div"); gh.className = "ghost"; gh.textContent = SUITS[idx].sym;
-            slotEl.appendChild(gh);
-          } else {
-            var top = pile[pile.length - 1];
-            var el = makeCardEl(top, { selected: isSelected("foundation", idx), hintDst: hintPair && hintPair.destType === "foundation" && hintPair.destPile === idx });
-            el.style.left = "0"; el.style.top = "0";
-            el.dataset.loc = "foundation"; el.dataset.pile = idx;
-            slotEl.appendChild(el);
+        hintInfo = h;
+        setMessage("Hint: " + h.text);
+        render();
+        setTimeout(function(){ if (hintInfo === h){ hintInfo = null; render(); } }, 2600);
+      }
+      function autoFinish(){
+        var m = GAMES[currentId];
+        if (!m.autoStep) return;
+        var step = function(){
+          if (won) return;
+          if (m.autoStep()) setTimeout(step, 120);
+        };
+        step();
+      }
+      // Shared auto-step for Klondike/Yukon style games: move one tableau top card home.
+      function stdAutoStep(){
+        for (var i = 0; i < S.tableau.length; i++){
+          var p = S.tableau[i];
+          if (p.length){
+            var top = p[p.length - 1];
+            var fi = foundationIndexFor(S.foundations, top);
+            if (fi >= 0 && canStackOnFoundation(top, S.foundations[fi])){
+              snapshot();
+              S.foundations[fi].push(p.pop());
+              score += 10; moves++;
+              flipExposedStd();
+              if (stdFoundationTotal() === 52){ render(); onWin(500); return false; }
+              render();
+              return true;
+            }
           }
-          if (hintPair && hintPair.destType === "foundation" && hintPair.destPile === idx) slotEl.classList.add("hint-dst");
-          else slotEl.classList.remove("hint-dst");
-        });
-        /* tableau */
-        tableauEl.innerHTML = "";
-        var downStep = 0.14, upStep = 0.30;
-        for (var col = 0; col < 7; col++){
-          var colEl = document.createElement("div");
-          colEl.className = "column" + (tableau[col].length ? "" : " empty-col");
-          colEl.dataset.drop = "tableau"; colEl.dataset.idx = col;
-          var ch = cwPx() * 1.42 || 114;
-          var y = 0;
-          tableau[col].forEach(function(card, idx){
-            var el = makeCardEl(card, {
-              selected: isSelected("tableau", col, idx),
-              hintSrc: isHintSrc("tableau", col, idx),
-              hintDst: hintPair && hintPair.destType === "tableau" && hintPair.destPile === col && idx === tableau[col].length - 1
-            });
-            el.style.top = y + "px"; el.style.left = "0"; el.style.zIndex = idx + 1;
-            el.dataset.loc = "tableau"; el.dataset.pile = col; el.dataset.index = idx;
-            colEl.appendChild(el);
-            y += ch * (card.faceUp ? upStep : downStep);
-          });
-          colEl.style.height = (tableau[col].length ? (y - ch * (tableau[col][tableau[col].length - 1].faceUp ? upStep : downStep) + ch) : ch) + "px";
-          tableauEl.appendChild(colEl);
+        }
+        return false;
+      }
+      function stdFoundationTotal(){
+        var t = 0;
+        for (var i = 0; i < 4; i++) t += S.foundations[i].length;
+        return t;
+      }
+      function flipExposedStd(){
+        for (var i = 0; i < S.tableau.length; i++){
+          var p = S.tableau[i];
+          if (p.length && !p[p.length - 1].faceUp){ p[p.length - 1].faceUp = true; score += 5; }
         }
       }
 
-      /* ---------------- Tap to move ---------------- */
-      function clearSelection(){ selected = null; render(); }
-
-      function handleCardTap(loc, pile, index, cardId){
-        var now = Date.now();
-        var isDouble = lastTap.id === cardId && now - lastTap.time < 350;
-        lastTap = { id: cardId, time: now };
-
-        if (selected){
-          // Tapping a card can also be aiming at the pile beneath it
-          if (loc === "tableau"){
-            if (selected.type === "tableau" && selected.pile === pile && selected.index === index){ clearSelection(); return; }
-            if (tryMoveTo(selected, "tableau", pile)) { setMessage("Nice move!"); return; }
-          }
-          if (loc === "foundation"){
-            if (tryMoveTo(selected, "foundation", pile)) { setMessage("Nice move!"); return; }
-          }
-        }
-        if (loc === "waste"){
-          if (!waste.length) return;
-          if (isDouble){ if (autoToFoundation({ type: "waste" })) { setMessage("Up it goes!"); return; } }
-          selected = isSelected("waste") ? null : { type: "waste" };
-          render(); return;
-        }
-        if (loc === "foundation"){
-          var fp = foundations[pile];
-          if (!fp.length) return;
-          if (isSelected("foundation", pile)) { selected = null; render(); return; }
-          selected = { type: "foundation", pile: pile, index: fp.length - 1 };
-          render(); return;
-        }
-        if (loc === "tableau"){
-          var p = tableau[pile], card = p[index];
-          if (!card || !card.faceUp) return;
-          if (isDouble && index === p.length - 1){
-            if (autoToFoundation({ type: "tableau", pile: pile, index: index })) { setMessage("Up it goes!"); return; }
-          }
-          if (!validTableauSequence(p, index)){ setMessage("Those cards can't move together — they have to go down red, black, red, black."); render(); return; }
-          selected = { type: "tableau", pile: pile, index: index };
-          render();
-        }
-      }
-
-      function handleSlotTap(dropType, pile){
-        if (dropType === "stock"){ drawStock(); return; }
-        if (!selected) return;
-        if (dropType === "tableau"){ if (tryMoveTo(selected, "tableau", pile)) { setMessage("Nice move!"); return; } }
-        if (dropType === "foundation"){ if (tryMoveTo(selected, "foundation", pile)) { setMessage("Nice move!"); return; } }
-        setMessage("That card can't go there. Tap a different spot, or tap the card again to put it back.");
+      function startGame(id, lv){
+        currentId = id;
+        var P = progress[id];
+        lv = Math.min(MAX_LEVEL, Math.max(1, lv || P.level || 1));
+        P.level = lv;
+        moves = 0; score = 0; seconds = 0; won = false; playing = true;
+        sel = null; hintInfo = null; undoStack = [];
+        var g = GAMES[id];
+        boardEl.style.setProperty("--cols", g.cols);
+        boardEl.style.setProperty("--cwmin", g.cwmin || "40px");
+        boardEl.style.setProperty("--cwmax", g.cwmax || "118px");
+        if (g.gap) boardEl.style.setProperty("--gap", g.gap); else boardEl.style.removeProperty("--gap");
+        g.deal(lv);
+        startTimer();
+        setMessage(g.intro(lv));
         render();
       }
 
-      boardEl.addEventListener("click", function(e){
-        var cardEl = e.target.closest(".card");
-        var dropEl = e.target.closest("[data-drop]");
-        if (cardEl && cardEl.dataset.loc){
-          handleCardTap(cardEl.dataset.loc, parseInt(cardEl.dataset.pile || "0", 10), parseInt(cardEl.dataset.index || "0", 10), cardEl.dataset.cardId);
-          return;
-        }
-        if (cardEl && stockSlot.contains(cardEl)){ drawStock(); return; }
-        if (dropEl){
-          handleSlotTap(dropEl.dataset.drop, parseInt(dropEl.dataset.idx || "0", 10));
-          return;
-        }
-        if (stockSlot.contains(e.target)) drawStock();
-      });
-      stockSlot.addEventListener("click", function(){ drawStock(); });
+      /* ================= Klondike ================= */
+      var Klondike = {
+        name: "Klondike",
+        blurb: "The classic. Build the four piles from Ace to King.",
+        cols: 7,
+        art: "K♠",
+        intro: function(lv){
+          return lv === 1
+            ? "Welcome! Tap the card pile (top-left) to turn a card over. Tap Games up top to try Spider, FreeCell and more."
+            : "Level " + lv + " — good luck! Tap the card pile to start.";
+        },
+        deal: function(lv){
+          // Legacy seed kept from the original Klondike build, so deals are unchanged.
+          var rng = mulberry32(lv * 2654435761 % 4294967296);
+          var deck = shuffle(freshDeck(), rng);
+          var tableau = [[],[],[],[],[],[],[]];
+          var k = 0;
+          for (var col = 0; col < 7; col++)
+            for (var n = 0; n <= col; n++){
+              var c = deck[k++]; c.faceUp = (n === col); tableau[col].push(c);
+            }
+          S = { stock: deck.slice(k), waste: [], foundations: [[],[],[],[]], tableau: tableau };
+        },
+        getStack: function(s){
+          if (s.type === "waste") return S.waste.length ? [S.waste[S.waste.length - 1]] : [];
+          if (s.type === "foundation"){ var p = S.foundations[s.pile]; return p.length ? [p[p.length - 1]] : []; }
+          return S.tableau[s.pile].slice(s.index);
+        },
+        removeStack: function(s, count){
+          if (s.type === "waste") return S.waste.splice(S.waste.length - count, count);
+          if (s.type === "foundation") return S.foundations[s.pile].splice(S.foundations[s.pile].length - count, count);
+          return S.tableau[s.pile].splice(s.index, count);
+        },
+        tryMoveTo: function(s, destType, destPile){
+          var stackCards = this.getStack(s);
+          if (!stackCards.length) return false;
+          var moving = stackCards[0];
+          if (destType === "tableau"){
+            if (s.type === "tableau" && s.pile === destPile) return false;
+            var dest = S.tableau[destPile];
+            var destTop = dest.length ? dest[dest.length - 1] : null;
+            if (!canStackOnTableau(moving, destTop)) return false;
+            snapshot();
+            var cards = this.removeStack(s, stackCards.length);
+            for (var i = 0; i < cards.length; i++) dest.push(cards[i]);
+            if (s.type === "waste") score += 5;
+            if (s.type === "foundation") score = Math.max(0, score - 15);
+            this.afterMove();
+            return true;
+          }
+          if (destType === "foundation"){
+            if (stackCards.length !== 1 || s.type === "foundation") return false;
+            var fi = foundationIndexFor(S.foundations, moving);
+            var target = (destPile !== undefined && destPile !== null) ? destPile : fi;
+            if (target < 0) return false;
+            if (S.foundations[target].length && S.foundations[target][0].suit !== moving.suit) return false;
+            if (!canStackOnFoundation(moving, S.foundations[target])) return false;
+            if (S.foundations[target].length === 0 && fi >= 0 && S.foundations[fi].length) target = fi;
+            if (!canStackOnFoundation(moving, S.foundations[target])) return false;
+            snapshot();
+            var one = this.removeStack(s, 1);
+            S.foundations[target].push(one[0]);
+            score += 10;
+            this.afterMove();
+            return true;
+          }
+          return false;
+        },
+        afterMove: function(){
+          flipExposedStd();
+          moves++;
+          sel = null; hintInfo = null;
+          render();
+          if (stdFoundationTotal() === 52) onWin(500);
+        },
+        autoToFoundation: function(s){
+          var stackCards = this.getStack(s);
+          if (stackCards.length !== 1) return false;
+          return this.tryMoveTo(s, "foundation", foundationIndexFor(S.foundations, stackCards[0]));
+        },
+        drawStock: function(){
+          if (won) return;
+          snapshot();
+          if (S.stock.length){
+            var n = Math.min(drawCount, S.stock.length);
+            for (var i = 0; i < n; i++){ var c = S.stock.pop(); c.faceUp = true; S.waste.push(c); }
+            moves++;
+          } else if (S.waste.length){
+            S.stock = S.waste.reverse(); S.waste = [];
+            for (var j = 0; j < S.stock.length; j++) S.stock[j].faceUp = false;
+            moves++;
+            setMessage("Shuffled the pile back in. Keep going!");
+          }
+          sel = null; hintInfo = null;
+          render();
+        },
+        draw: function(){
+          boardInner.innerHTML = "";
+          var top = gridRow(7);
+          top.appendChild(stockSlotEl(S.stock.length, S.waste.length > 0));
+          /* waste fan */
+          var fan = document.createElement("div");
+          fan.className = "waste-fan"; fan.dataset.drop = "waste"; fan.dataset.pile = 0;
+          var show = S.waste.slice(-3);
+          var cw = cwPx();
+          show.forEach(function(card, i){
+            var isTop = i === show.length - 1;
+            var el = makeCardEl(card, {
+              loc: "waste", pile: 0, index: 0,
+              selected: isTop && sel && sel.type === "waste",
+              hintSrc: isTop && hintSrcIs("waste", 0, 0)
+            });
+            el.style.left = (i * cw * 0.22) + "px";
+            el.style.top = "0"; el.style.zIndex = i + 1;
+            fan.appendChild(el);
+          });
+          top.appendChild(fan);
+          top.appendChild(spacerEl());
+          top.appendChild(renderFoundations(S.foundations, {
+            isSelected: function(idx){ return sel && sel.type === "foundation" && sel.pile === idx; }
+          }));
+          boardInner.appendChild(top);
+          var tab = gridTableau(7);
+          for (var col = 0; col < 7; col++){
+            tab.appendChild(renderColumn(S.tableau[col], col, {
+              isSelected: function(c, idx){ return sel && sel.type === "tableau" && sel.pile === c && sel.index === idx; }
+            }));
+          }
+          boardInner.appendChild(tab);
+        },
+        tapCard: function(loc, pile, index, cardId){
+          var now = Date.now();
+          var isDouble = lastTap.id === cardId && now - lastTap.time < 350;
+          lastTap = { id: cardId, time: now };
+          if (sel){
+            if (loc === "tableau"){
+              if (sel.type === "tableau" && sel.pile === pile && sel.index === index){ sel = null; render(); return; }
+              if (this.tryMoveTo(sel, "tableau", pile)){ setMessage("Nice move!"); return; }
+            }
+            if (loc === "foundation"){
+              if (this.tryMoveTo(sel, "foundation", pile)){ setMessage("Nice move!"); return; }
+            }
+          }
+          if (loc === "waste"){
+            if (!S.waste.length) return;
+            if (isDouble && this.autoToFoundation({ type: "waste" })){ setMessage("Up it goes!"); return; }
+            sel = (sel && sel.type === "waste") ? null : { type: "waste" };
+            render(); return;
+          }
+          if (loc === "foundation"){
+            var fp = S.foundations[pile];
+            if (!fp.length) return;
+            if (sel && sel.type === "foundation" && sel.pile === pile){ sel = null; render(); return; }
+            sel = { type: "foundation", pile: pile, index: fp.length - 1 };
+            render(); return;
+          }
+          if (loc === "tableau"){
+            var p = S.tableau[pile], card = p[index];
+            if (!card || !card.faceUp) return;
+            if (isDouble && index === p.length - 1 && this.autoToFoundation({ type: "tableau", pile: pile, index: index })){ setMessage("Up it goes!"); return; }
+            if (!validAltSequence(p, index)){ setMessage("Those cards can't move together — they have to go down red, black, red, black."); render(); return; }
+            sel = { type: "tableau", pile: pile, index: index };
+            render();
+          }
+        },
+        tapSlot: function(drop, pile){
+          if (drop === "stock"){ this.drawStock(); return; }
+          if (!sel) return;
+          if (drop === "tableau" && this.tryMoveTo(sel, "tableau", pile)){ setMessage("Nice move!"); return; }
+          if (drop === "foundation" && this.tryMoveTo(sel, "foundation", pile)){ setMessage("Nice move!"); return; }
+          setMessage("That card can't go there. Tap a different spot, or tap the card again to put it back.");
+          render();
+        },
+        dragInfo: function(loc, pile, index){
+          if (loc === "waste") return S.waste.length ? { sel: { type: "waste" }, count: 1 } : null;
+          if (loc === "foundation") return S.foundations[pile].length ? { sel: { type: "foundation", pile: pile, index: S.foundations[pile].length - 1 }, count: 1 } : null;
+          if (loc === "tableau"){
+            var p = S.tableau[pile];
+            if (!p[index] || !p[index].faceUp || !validAltSequence(p, index)) return null;
+            return { sel: { type: "tableau", pile: pile, index: index }, count: p.length - index };
+          }
+          return null;
+        },
+        drop: function(s, target){
+          if (target.kind === "card" && target.loc === "tableau") return this.tryMoveTo(s, "tableau", target.pile);
+          if (target.kind === "card" && target.loc === "foundation") return this.tryMoveTo(s, "foundation", target.pile);
+          if (target.kind === "slot" && target.drop === "tableau") return this.tryMoveTo(s, "tableau", target.pile);
+          if (target.kind === "slot" && target.drop === "foundation") return this.tryMoveTo(s, "foundation", target.pile);
+          return false;
+        },
+        findHint: function(){
+          var i, j;
+          if (S.waste.length){
+            var w = { type: "waste" };
+            var wc = S.waste[S.waste.length - 1];
+            var fi = foundationIndexFor(S.foundations, wc);
+            if (fi >= 0 && canStackOnFoundation(wc, S.foundations[fi]))
+              return { sel: w, src: { loc: "waste", pile: 0, index: 0 }, dst: { drop: "foundation", pile: fi }, text: "Move the " + cardName(wc) + " up to the top pile." };
+            for (j = 0; j < 7; j++){
+              var dt = S.tableau[j].length ? S.tableau[j][S.tableau[j].length - 1] : null;
+              if (canStackOnTableau(wc, dt))
+                return { sel: w, src: { loc: "waste", pile: 0, index: 0 }, dst: { drop: "tableau", pile: j }, text: "Put the " + cardName(wc) + " on the " + (dt ? cardName(dt) : "empty column") + "." };
+            }
+          }
+          for (i = 0; i < 7; i++){
+            var p = S.tableau[i];
+            if (!p.length) continue;
+            var top = p[p.length - 1];
+            var fi2 = foundationIndexFor(S.foundations, top);
+            if (fi2 >= 0 && canStackOnFoundation(top, S.foundations[fi2]))
+              return { sel: { type: "tableau", pile: i, index: p.length - 1 }, src: { loc: "tableau", pile: i, index: p.length - 1 }, dst: { drop: "foundation", pile: fi2 }, text: "Move the " + cardName(top) + " up to the top pile." };
+          }
+          var best = null;
+          for (i = 0; i < 7; i++){
+            var src = S.tableau[i];
+            for (var idx = 0; idx < src.length; idx++){
+              if (!src[idx].faceUp || !validAltSequence(src, idx)) continue;
+              var moving = src[idx];
+              for (j = 0; j < 7; j++){
+                if (j === i) continue;
+                var dest = S.tableau[j];
+                var dTop = dest.length ? dest[dest.length - 1] : null;
+                if (!canStackOnTableau(moving, dTop)) continue;
+                if (!dTop && idx === 0) continue;
+                var flips = idx > 0 && !src[idx - 1].faceUp;
+                var cand = { sel: { type: "tableau", pile: i, index: idx }, src: { loc: "tableau", pile: i, index: idx }, dst: { drop: "tableau", pile: j },
+                             text: "Move the " + cardName(moving) + " onto the " + (dTop ? cardName(dTop) : "empty column") + "." };
+                if (flips) return cand;
+                if (!best) best = cand;
+              }
+            }
+          }
+          if (best) return best;
+          if (S.stock.length) return { sel: null, stock: true, text: "Turn over a new card from the pile." };
+          if (S.waste.length) return { sel: null, stock: true, text: "Tap the empty pile to shuffle the cards back in." };
+          return null;
+        },
+        canAuto: function(){
+          if (S.stock.length || S.waste.length) return false;
+          for (var i = 0; i < 7; i++)
+            for (var j = 0; j < S.tableau[i].length; j++)
+              if (!S.tableau[i][j].faceUp) return false;
+          return true;
+        },
+        autoStep: function(){ return stdAutoStep(); },
+        help:
+          '<ul class="help-list">' +
+          '<li><b>Goal:</b> build all four piles in the top-right corner from Ace up to King, one pile for each suit (♠ ♥ ♦ ♣).</li>' +
+          '<li><b>Tap the pile</b> on the top-left to turn over a new card.</li>' +
+          '<li><b>To move a card:</b> tap the card, then tap where you want it to go. You can also drag cards with your finger.</li>' +
+          '<li><b>Double-tap</b> a card and it will jump to a top pile by itself if it fits.</li>' +
+          '<li><b>In the columns,</b> stack cards going down, taking turns red and black: a red 7 goes on a black 8, and so on. Only a King can go in an empty column.</li>' +
+          '<li><b>Stuck?</b> Tap <b>Hint</b> and the game will show you a move. Tap <b>Undo</b> to take a move back.</li>' +
+          '</ul>'
+      };
 
-      /* ---------------- Dragging ---------------- */
+      /* ================= Spider (one suit) ================= */
+      var Spider = {
+        name: "Spider",
+        blurb: "Ten columns, one suit. Build full runs from King down to Ace.",
+        cols: 10, cwmin: "24px", cwmax: "84px", gap: "clamp(3px, 1vw, 10px)",
+        art: "A♠",
+        intro: function(lv){ return "Spider, Level " + lv + " — build runs from King down to Ace. Tap the pile (top-right) to deal one new card onto every column."; },
+        deal: function(lv){
+          var rng = mulberry32(seedFor("spider", lv));
+          var deck = [];
+          for (var copy = 0; copy < 8; copy++)
+            for (var r = 1; r <= 13; r++)
+              deck.push({ suit: 0, rank: r, faceUp: false, id: copy * 13 + r });
+          shuffle(deck, rng);
+          var tableau = [];
+          var k = 0;
+          for (var col = 0; col < 10; col++){
+            var n = col < 4 ? 6 : 5;
+            var pile = [];
+            for (var i = 0; i < n; i++){ var c = deck[k++]; c.faceUp = (i === n - 1); pile.push(c); }
+            tableau.push(pile);
+          }
+          S = { tableau: tableau, stock: deck.slice(k), runs: 0 };
+        },
+        validRun: function(pile, index){
+          if (!pile[index] || !pile[index].faceUp) return false;
+          for (var i = index; i < pile.length - 1; i++)
+            if (pile[i].rank !== pile[i + 1].rank + 1) return false;
+          return true;
+        },
+        canPlace: function(moving, destTop){
+          if (!destTop) return true;                       // any card or run fills an empty column
+          return destTop.faceUp && moving.rank === destTop.rank - 1;
+        },
+        flipTops: function(){
+          for (var i = 0; i < 10; i++){
+            var p = S.tableau[i];
+            if (p.length && !p[p.length - 1].faceUp){ p[p.length - 1].faceUp = true; score += 5; }
+          }
+        },
+        checkRuns: function(){
+          var again = true;
+          while (again){
+            again = false;
+            for (var i = 0; i < 10; i++){
+              var p = S.tableau[i];
+              if (p.length >= 13){
+                var run = p.slice(p.length - 13), ok = true;
+                for (var j = 0; j < 13; j++) if (run[j].rank !== 13 - j){ ok = false; break; }
+                if (ok){
+                  p.splice(p.length - 13, 13);
+                  S.runs++;
+                  score += 100;
+                  this.flipTops();
+                  setMessage("A full run, King to Ace! " + S.runs + " of 8 done. 🎉");
+                  again = true;
+                }
+              }
+            }
+          }
+        },
+        afterMove: function(){
+          this.flipTops();
+          this.checkRuns();
+          moves++;
+          sel = null; hintInfo = null;
+          render();
+          if (S.runs >= 8) onWin(500);
+        },
+        tryMove: function(s, destPile){
+          if (s.pile === destPile) return false;
+          var src = S.tableau[s.pile];
+          if (!this.validRun(src, s.index)) return false;
+          var dest = S.tableau[destPile];
+          var destTop = dest.length ? dest[dest.length - 1] : null;
+          if (!this.canPlace(src[s.index], destTop)) return false;
+          snapshot();
+          var cards = src.splice(s.index, src.length - s.index);
+          for (var i = 0; i < cards.length; i++) dest.push(cards[i]);
+          this.afterMove();
+          return true;
+        },
+        dealRow: function(){
+          if (won) return;
+          if (!S.stock.length) return;
+          for (var i = 0; i < 10; i++)
+            if (!S.tableau[i].length){ setMessage("Fill every empty column first — then you can deal more cards."); return; }
+          snapshot();
+          for (var j = 0; j < 10; j++){ var c = S.stock.pop(); c.faceUp = true; S.tableau[j].push(c); }
+          moves++;
+          sel = null; hintInfo = null;
+          this.checkRuns();
+          render();
+          if (S.runs >= 8) onWin(500);
+        },
+        draw: function(){
+          boardInner.innerHTML = "";
+          var top = gridRow(10);
+          for (var i = 0; i < 8; i++){
+            var slotEl = makeSlot("runs", i, "♠");
+            if (i < S.runs){
+              slotEl.classList.add("filled");
+              slotEl.innerHTML = "";
+              var g = document.createElement("div");
+              g.className = "ghost gold-ghost"; g.textContent = "♠";
+              slotEl.appendChild(g);
+            }
+            top.appendChild(slotEl);
+          }
+          top.appendChild(spacerEl());
+          top.appendChild(stockSlotEl(S.stock.length, false));
+          boardInner.appendChild(top);
+          var tab = gridTableau(10);
+          for (var col = 0; col < 10; col++){
+            tab.appendChild(renderColumn(S.tableau[col], col, {
+              upStep: 0.32,
+              isSelected: function(c, idx){ return sel && sel.pile === c && sel.index === idx; }
+            }));
+          }
+          boardInner.appendChild(tab);
+          var cap = document.createElement("div");
+          cap.className = "board-caption";
+          cap.textContent = "Runs finished: " + S.runs + " of 8" + (S.stock.length ? " · " + (S.stock.length / 10) + " deals left in the pile" : " · the pile is empty");
+          boardInner.appendChild(cap);
+        },
+        tapCard: function(loc, pile, index){
+          if (loc !== "tableau") return;
+          if (sel){
+            if (sel.pile === pile && sel.index === index){ sel = null; render(); return; }
+            if (this.tryMove(sel, pile)){ setMessage("Nice move!"); return; }
+          }
+          var p = S.tableau[pile];
+          if (!p[index] || !p[index].faceUp) return;
+          if (!this.validRun(p, index)){ setMessage("That stack can't move together — the cards have to run downhill in order, like 9-8-7."); render(); return; }
+          sel = { pile: pile, index: index };
+          render();
+        },
+        tapSlot: function(drop, pile){
+          if (drop === "stock"){ this.dealRow(); return; }
+          if (!sel) return;
+          if (drop === "tableau" && this.tryMove(sel, pile)){ setMessage("Nice move!"); return; }
+          setMessage("That stack can't go there — it has to land on a card one higher, or in an empty column.");
+          render();
+        },
+        dragInfo: function(loc, pile, index){
+          if (loc !== "tableau") return null;
+          var p = S.tableau[pile];
+          if (!this.validRun(p, index)) return null;
+          return { sel: { pile: pile, index: index }, count: p.length - index };
+        },
+        drop: function(s, target){
+          if (target.kind === "card" && target.loc === "tableau") return this.tryMove(s, target.pile);
+          if (target.kind === "slot" && target.drop === "tableau") return this.tryMove(s, target.pile);
+          return false;
+        },
+        findHint: function(){
+          var best = null;
+          for (var i = 0; i < 10; i++){
+            var src = S.tableau[i];
+            for (var idx = 0; idx < src.length; idx++){
+              if (!this.validRun(src, idx)) continue;
+              var moving = src[idx];
+              for (var j = 0; j < 10; j++){
+                if (j === i) continue;
+                var dest = S.tableau[j];
+                var dTop = dest.length ? dest[dest.length - 1] : null;
+                if (!this.canPlace(moving, dTop)) continue;
+                if (!dTop && idx === 0) continue;
+                var flips = idx > 0 && !src[idx - 1].faceUp;
+                var cand = { src: { loc: "tableau", pile: i, index: idx }, dst: { drop: "tableau", pile: j },
+                             text: "Move the " + RANKS[moving.rank - 1] + (src.length - idx > 1 ? " and the cards under it" : "") + " onto the " + (dTop ? cardName(dTop) : "empty column") + "." };
+                if (flips) return cand;
+                if (!best) best = cand;
+              }
+            }
+          }
+          if (best) return best;
+          if (S.stock.length){
+            var blocked = false;
+            for (var k = 0; k < 10; k++) if (!S.tableau[k].length) blocked = true;
+            if (!blocked) return { stock: true, text: "Deal a new row of cards from the pile." };
+          }
+          return null;
+        },
+        noMovesText: "No moves left on this one — tap Restart to try this level again, or pick another level. (Spider deals can be stubborn!)",
+        help:
+          '<ul class="help-list">' +
+          '<li><b>Goal:</b> build full runs of cards from King down to Ace. A finished run is cleared away — clear 8 runs to win.</li>' +
+          '<li><b>All the cards are spades</b> in this friendly version, so any downhill run can move together: a 9-8-7 stack moves as one.</li>' +
+          '<li><b>To move cards:</b> tap the top card of the run, then tap where it should go. You can also drag. A run can land on any card one higher — a 7 goes on any 8.</li>' +
+          '<li><b>Any card or run</b> can fill an empty column.</li>' +
+          '<li><b>Tap the pile</b> (top-right) to deal one new card onto every column. Every column must have a card in it before you can deal.</li>' +
+          '<li><b>Stuck?</b> Tap <b>Hint</b> for an idea, or <b>Undo</b> to take a move back.</li>' +
+          '</ul>'
+      };
+
+      /* ================= FreeCell ================= */
+      var FreeCell = {
+        name: "FreeCell",
+        blurb: "Every card face up. Park cards in the free cells to untangle the columns.",
+        cols: 8, cwmin: "30px", cwmax: "100px",
+        art: "Q♥",
+        intro: function(lv){ return "FreeCell, Level " + lv + " — every card is face up. The four open boxes on the left are free cells: park a card there while you sort things out."; },
+        deal: function(lv){
+          var rng = mulberry32(seedFor("freecell", lv));
+          var deck = shuffle(freshDeck(), rng);
+          var tableau = [[],[],[],[],[],[],[],[]];
+          for (var i = 0; i < 52; i++){ var c = deck[i]; c.faceUp = true; tableau[i % 8].push(c); }
+          S = { cells: [null, null, null, null], foundations: [[],[],[],[]], tableau: tableau };
+        },
+        emptyCells: function(){ var n = 0; for (var i = 0; i < 4; i++) if (!S.cells[i]) n++; return n; },
+        emptyCols: function(){ var n = 0; for (var i = 0; i < 8; i++) if (!S.tableau[i].length) n++; return n; },
+        maxMove: function(destPile){
+          var destEmpty = destPile !== null && destPile !== undefined && !S.tableau[destPile].length;
+          return (1 + this.emptyCells()) * Math.pow(2, this.emptyCols() - (destEmpty ? 1 : 0));
+        },
+        getCards: function(s){
+          if (s.type === "cell") return S.cells[s.pile] ? [S.cells[s.pile]] : [];
+          if (s.type === "foundation"){ var p = S.foundations[s.pile]; return p.length ? [p[p.length - 1]] : []; }
+          return S.tableau[s.pile].slice(s.index);
+        },
+        removeCards: function(s, count){
+          if (s.type === "cell"){ var c = S.cells[s.pile]; S.cells[s.pile] = null; return [c]; }
+          if (s.type === "foundation") return S.foundations[s.pile].splice(S.foundations[s.pile].length - count, count);
+          return S.tableau[s.pile].splice(s.index, count);
+        },
+        tryMoveTo: function(s, destType, destPile){
+          var cards = this.getCards(s);
+          if (!cards.length) return false;
+          var moving = cards[0];
+          if (destType === "cell"){
+            if (cards.length !== 1 || s.type === "cell") return false;
+            if (S.cells[destPile]) return false;
+            snapshot();
+            var one = this.removeCards(s, 1);
+            S.cells[destPile] = one[0];
+            this.afterMove();
+            return true;
+          }
+          if (destType === "foundation"){
+            if (cards.length !== 1 || s.type === "foundation") return false;
+            var fi = foundationIndexFor(S.foundations, moving);
+            var target = (destPile !== undefined && destPile !== null) ? destPile : fi;
+            if (target < 0) return false;
+            if (S.foundations[target].length && S.foundations[target][0].suit !== moving.suit) return false;
+            if (!canStackOnFoundation(moving, S.foundations[target])) return false;
+            if (!S.foundations[target].length && fi >= 0 && S.foundations[fi].length) target = fi;
+            if (!canStackOnFoundation(moving, S.foundations[target])) return false;
+            snapshot();
+            var card = this.removeCards(s, 1);
+            S.foundations[target].push(card[0]);
+            score += 10;
+            this.afterMove();
+            return true;
+          }
+          if (destType === "tableau"){
+            if (s.type === "tableau" && s.pile === destPile) return false;
+            if (s.type === "tableau" && !validAltSequence(S.tableau[s.pile], s.index)) return false;
+            if (cards.length > this.maxMove(destPile)) return false;
+            var dest = S.tableau[destPile];
+            var destTop = dest.length ? dest[dest.length - 1] : null;
+            if (!canStackOnTableau(moving, destTop)) return false;
+            snapshot();
+            var moved = this.removeCards(s, cards.length);
+            for (var i = 0; i < moved.length; i++) dest.push(moved[i]);
+            if (s.type === "foundation") score = Math.max(0, score - 15);
+            this.afterMove();
+            return true;
+          }
+          return false;
+        },
+        afterMove: function(){
+          moves++;
+          sel = null; hintInfo = null;
+          render();
+          if (stdFoundationTotal() === 52) onWin(500);
+        },
+        autoSend: function(s){
+          var cards = this.getCards(s);
+          if (cards.length !== 1) return false;
+          if (this.tryMoveTo(s, "foundation", foundationIndexFor(S.foundations, cards[0]))) return true;
+          for (var i = 0; i < 4; i++) if (!S.cells[i]) return this.tryMoveTo(s, "cell", i);
+          return false;
+        },
+        draw: function(){
+          boardInner.innerHTML = "";
+          var top = gridRow(8);
+          for (var i = 0; i < 4; i++){
+            (function(idx, self){
+              var c = S.cells[idx];
+              var slotEl = makeSlot("cell", idx, null);
+              if (c){
+                slotEl.classList.add("filled");
+                var el = makeCardEl(c, {
+                  loc: "cell", pile: idx, index: 0,
+                  selected: sel && sel.type === "cell" && sel.pile === idx,
+                  hintSrc: hintSrcIs("cell", idx, 0),
+                  hintDst: hintDstIs("cell", idx)
+                });
+                el.style.left = "0"; el.style.top = "0";
+                slotEl.appendChild(el);
+              } else {
+                var g = document.createElement("div");
+                g.className = "ghost"; g.style.fontSize = "calc(var(--cw) * .3)"; g.textContent = "free";
+                slotEl.appendChild(g);
+              }
+              if (hintDstIs("cell", idx)) slotEl.classList.add("hint-dst");
+              top.appendChild(slotEl);
+            })(i, this);
+          }
+          top.appendChild(renderFoundations(S.foundations, {
+            isSelected: function(idx){ return sel && sel.type === "foundation" && sel.pile === idx; }
+          }));
+          boardInner.appendChild(top);
+          var tab = gridTableau(8);
+          for (var col = 0; col < 8; col++){
+            tab.appendChild(renderColumn(S.tableau[col], col, {
+              upStep: 0.30,
+              isSelected: function(c, idx){ return sel && sel.type === "tableau" && sel.pile === c && sel.index === idx; }
+            }));
+          }
+          boardInner.appendChild(tab);
+        },
+        tapCard: function(loc, pile, index, cardId){
+          var now = Date.now();
+          var isDouble = lastTap.id === cardId && now - lastTap.time < 350;
+          lastTap = { id: cardId, time: now };
+          if (sel){
+            if (loc === "tableau"){
+              if (sel.type === "tableau" && sel.pile === pile && sel.index === index){ sel = null; render(); return; }
+              if (this.tryMoveTo(sel, "tableau", pile)){ setMessage("Nice move!"); return; }
+              if (sel.type === "tableau" && S.tableau[pile].length - index + 0 > 0 && this.getCards(sel).length > this.maxMove(pile))
+                setMessage("Not enough free cells to move that many cards at once — free up a cell or a column first.");
+            }
+            if (loc === "foundation" && this.tryMoveTo(sel, "foundation", pile)){ setMessage("Nice move!"); return; }
+            if (loc === "cell" && this.tryMoveTo(sel, "cell", pile)){ setMessage("Nice move!"); return; }
+          }
+          if (loc === "cell"){
+            if (!S.cells[pile]) return;
+            if (isDouble && this.autoSend({ type: "cell", pile: pile })){ setMessage("Up it goes!"); return; }
+            sel = (sel && sel.type === "cell" && sel.pile === pile) ? null : { type: "cell", pile: pile };
+            render(); return;
+          }
+          if (loc === "foundation"){
+            var fp = S.foundations[pile];
+            if (!fp.length) return;
+            sel = (sel && sel.type === "foundation" && sel.pile === pile) ? null : { type: "foundation", pile: pile, index: fp.length - 1 };
+            render(); return;
+          }
+          if (loc === "tableau"){
+            var p = S.tableau[pile];
+            if (!p[index]) return;
+            if (isDouble && index === p.length - 1 && this.autoSend({ type: "tableau", pile: pile, index: index })){ setMessage("Up it goes!"); return; }
+            if (!validAltSequence(p, index)){ setMessage("Those cards can't move together — they have to go down red, black, red, black."); render(); return; }
+            if (p.length - index > this.maxMove(null)){ setMessage("That stack is too long to move right now — it needs more free cells or an empty column."); render(); return; }
+            sel = { type: "tableau", pile: pile, index: index };
+            render();
+          }
+        },
+        tapSlot: function(drop, pile){
+          if (!sel) return;
+          if (drop === "tableau" && this.tryMoveTo(sel, "tableau", pile)){ setMessage("Nice move!"); return; }
+          if (drop === "foundation" && this.tryMoveTo(sel, "foundation", pile)){ setMessage("Nice move!"); return; }
+          if (drop === "cell" && this.tryMoveTo(sel, "cell", pile)){ setMessage("Nice move!"); return; }
+          setMessage("That card can't go there. Tap a different spot, or tap the card again to put it back.");
+          render();
+        },
+        dragInfo: function(loc, pile, index){
+          if (loc === "cell") return S.cells[pile] ? { sel: { type: "cell", pile: pile }, count: 1 } : null;
+          if (loc === "foundation") return S.foundations[pile].length ? { sel: { type: "foundation", pile: pile, index: S.foundations[pile].length - 1 }, count: 1 } : null;
+          if (loc === "tableau"){
+            var p = S.tableau[pile];
+            if (!p[index] || !validAltSequence(p, index)) return null;
+            if (p.length - index > this.maxMove(null)) return null;
+            return { sel: { type: "tableau", pile: pile, index: index }, count: p.length - index };
+          }
+          return null;
+        },
+        drop: function(s, target){
+          if (target.kind === "card"){
+            if (target.loc === "tableau") return this.tryMoveTo(s, "tableau", target.pile);
+            if (target.loc === "foundation") return this.tryMoveTo(s, "foundation", target.pile);
+            if (target.loc === "cell") return this.tryMoveTo(s, "cell", target.pile);
+          }
+          if (target.kind === "slot"){
+            if (target.drop === "tableau") return this.tryMoveTo(s, "tableau", target.pile);
+            if (target.drop === "foundation") return this.tryMoveTo(s, "foundation", target.pile);
+            if (target.drop === "cell") return this.tryMoveTo(s, "cell", target.pile);
+          }
+          return false;
+        },
+        findHint: function(){
+          var i, j;
+          for (i = 0; i < 4; i++){
+            if (S.cells[i]){
+              var cc = S.cells[i];
+              var fi = foundationIndexFor(S.foundations, cc);
+              if (fi >= 0 && canStackOnFoundation(cc, S.foundations[fi]))
+                return { src: { loc: "cell", pile: i, index: 0 }, dst: { drop: "foundation", pile: fi }, text: "Move the " + cardName(cc) + " up to the top pile." };
+            }
+          }
+          for (i = 0; i < 8; i++){
+            var p = S.tableau[i];
+            if (!p.length) continue;
+            var top = p[p.length - 1];
+            var fi2 = foundationIndexFor(S.foundations, top);
+            if (fi2 >= 0 && canStackOnFoundation(top, S.foundations[fi2]))
+              return { src: { loc: "tableau", pile: i, index: p.length - 1 }, dst: { drop: "foundation", pile: fi2 }, text: "Move the " + cardName(top) + " up to the top pile." };
+          }
+          for (i = 0; i < 8; i++){
+            var src = S.tableau[i];
+            for (var idx = 0; idx < src.length; idx++){
+              if (!validAltSequence(src, idx)) continue;
+              var moving = src[idx], count = src.length - idx;
+              for (j = 0; j < 8; j++){
+                if (j === i) continue;
+                if (count > this.maxMove(j)) continue;
+                var dest = S.tableau[j];
+                var dTop = dest.length ? dest[dest.length - 1] : null;
+                if (!canStackOnTableau(moving, dTop)) continue;
+                if (!dTop && idx === 0) continue;
+                return { src: { loc: "tableau", pile: i, index: idx }, dst: { drop: "tableau", pile: j },
+                         text: "Move the " + cardName(moving) + " onto the " + (dTop ? cardName(dTop) : "empty column") + "." };
+              }
+            }
+          }
+          for (i = 0; i < 8; i++){
+            var pp = S.tableau[i];
+            if (pp.length > 1){
+              var t2 = pp[pp.length - 1];
+              for (j = 0; j < 4; j++)
+                if (!S.cells[j])
+                  return { src: { loc: "tableau", pile: i, index: pp.length - 1 }, dst: { drop: "cell", pile: j },
+                           text: "Park the " + cardName(t2) + " in a free cell for now." };
+            }
+          }
+          return null;
+        },
+        canAuto: function(){
+          for (var i = 0; i < 8; i++) if (!validAltSequence(S.tableau[i], 0) && S.tableau[i].length) return false;
+          return stdFoundationTotal() > 0 || true;
+        },
+        autoStep: function(){
+          var i, c;
+          for (i = 0; i < 4; i++){
+            if (S.cells[i]){
+              c = S.cells[i];
+              var fi = foundationIndexFor(S.foundations, c);
+              if (fi >= 0 && canStackOnFoundation(c, S.foundations[fi])){
+                snapshot();
+                S.cells[i] = null;
+                S.foundations[fi].push(c);
+                score += 10; moves++;
+                render();
+                if (stdFoundationTotal() === 52) onWin(500);
+                return true;
+              }
+            }
+          }
+          for (i = 0; i < 8; i++){
+            var p = S.tableau[i];
+            if (p.length){
+              c = p[p.length - 1];
+              var fi2 = foundationIndexFor(S.foundations, c);
+              if (fi2 >= 0 && canStackOnFoundation(c, S.foundations[fi2])){
+                snapshot();
+                p.pop();
+                S.foundations[fi2].push(c);
+                score += 10; moves++;
+                render();
+                if (stdFoundationTotal() === 52) onWin(500);
+                return true;
+              }
+            }
+          }
+          return false;
+        },
+        help:
+          '<ul class="help-list">' +
+          '<li><b>Goal:</b> build all four piles in the top-right from Ace up to King, one pile for each suit.</li>' +
+          '<li><b>Every card starts face up</b> — the whole game is about sorting, not luck.</li>' +
+          '<li><b>The four boxes on the top-left are free cells.</b> Each one holds a single card while you rearrange things.</li>' +
+          '<li><b>In the columns,</b> stack cards going down, taking turns red and black. Any card can fill an empty column.</li>' +
+          '<li><b>Moving stacks:</b> the more free cells and empty columns you have, the more cards you can move at once. The game will tell you if a stack is too long.</li>' +
+          '<li><b>Double-tap</b> a card to send it home or park it in a free cell. Tap <b>Hint</b> any time you want an idea.</li>' +
+          '</ul>'
+      };
+
+      /* ================= Pyramid ================= */
+      var PYR_POS = [];
+      (function(){ for (var r = 0; r < 7; r++) for (var c = 0; c <= r; c++) PYR_POS.push({ r: r, c: c }); })();
+      function pyrIndex(r, c){ return r * (r + 1) / 2 + c; }
+      var Pyramid = {
+        name: "Pyramid",
+        blurb: "Pair cards that add up to 13 and clear the whole pyramid.",
+        cols: 7,
+        art: "5♦",
+        intro: function(lv){ return "Pyramid, Level " + lv + " — tap two cards that add up to 13 to clear them away. Kings clear all by themselves."; },
+        deal: function(lv){
+          var rng = mulberry32(seedFor("pyramid", lv));
+          var deck = shuffle(freshDeck(), rng);
+          var pyr = [];
+          for (var i = 0; i < 28; i++){ var c = deck[i]; c.faceUp = true; pyr.push(c); }
+          var stock = deck.slice(28);
+          for (var j = 0; j < stock.length; j++) stock[j].faceUp = false;
+          S = { pyr: pyr, stock: stock, waste: [] };
+        },
+        isFree: function(i){
+          if (!S.pyr[i]) return false;
+          var pos = PYR_POS[i];
+          if (pos.r >= 6) return true;
+          return !S.pyr[pyrIndex(pos.r + 1, pos.c)] && !S.pyr[pyrIndex(pos.r + 1, pos.c + 1)];
+        },
+        wasteTop: function(){ return S.waste.length ? S.waste[S.waste.length - 1] : null; },
+        cardsLeft: function(){ var n = 0; for (var i = 0; i < 28; i++) if (S.pyr[i]) n++; return n; },
+        afterMove: function(){
+          moves++;
+          sel = null; hintInfo = null;
+          render();
+          if (this.cardsLeft() === 0) onWin(250);
+        },
+        removePair: function(a, b){
+          snapshot();
+          if (a.kind === "pyr") S.pyr[a.i] = null;
+          if (a.kind === "waste") S.waste.pop();
+          if (b){
+            if (b.kind === "pyr") S.pyr[b.i] = null;
+            if (b.kind === "waste") S.waste.pop();
+            score += 20;
+          } else score += 10;
+          this.afterMove();
+        },
+        tapCard: function(loc, pile, index){
+          if (loc === "pyr"){
+            var card = S.pyr[pile];
+            if (!card) return;
+            if (!this.isFree(pile)){ setMessage("That card is covered — clear the cards on top of it first."); render(); return; }
+            if (card.rank === 13){ this.removePair({ kind: "pyr", i: pile }, null); setMessage("Kings clear all by themselves. Nice!"); return; }
+            if (sel && sel.kind === "pyr" && sel.i !== pile && S.pyr[sel.i] && S.pyr[sel.i].rank + card.rank === 13){
+              this.removePair({ kind: "pyr", i: sel.i }, { kind: "pyr", i: pile });
+              setMessage("That's 13 — away they go!");
+              return;
+            }
+            if (sel && sel.kind === "waste" && this.wasteTop() && this.wasteTop().rank + card.rank === 13){
+              this.removePair({ kind: "waste" }, { kind: "pyr", i: pile });
+              setMessage("That's 13 — away they go!");
+              return;
+            }
+            sel = (sel && sel.kind === "pyr" && sel.i === pile) ? null : { kind: "pyr", i: pile };
+            render(); return;
+          }
+          if (loc === "waste"){
+            var w = this.wasteTop();
+            if (!w) return;
+            if (w.rank === 13){ this.removePair({ kind: "waste" }, null); setMessage("Kings clear all by themselves. Nice!"); return; }
+            if (sel && sel.kind === "pyr" && S.pyr[sel.i] && S.pyr[sel.i].rank + w.rank === 13){
+              this.removePair({ kind: "pyr", i: sel.i }, { kind: "waste" });
+              setMessage("That's 13 — away they go!");
+              return;
+            }
+            sel = (sel && sel.kind === "waste") ? null : { kind: "waste" };
+            render(); return;
+          }
+        },
+        tapSlot: function(drop){
+          if (drop !== "stock") return;
+          if (won) return;
+          if (S.stock.length){
+            snapshot();
+            var c = S.stock.pop(); c.faceUp = true; S.waste.push(c);
+            moves++; sel = null; hintInfo = null;
+            render();
+          } else if (S.waste.length){
+            snapshot();
+            S.stock = S.waste.reverse(); S.waste = [];
+            for (var j = 0; j < S.stock.length; j++) S.stock[j].faceUp = false;
+            moves++; sel = null; hintInfo = null;
+            setMessage("Turned the pile over — go through it again.");
+            render();
+          }
+        },
+        dragInfo: function(){ return null; },
+        drop: function(){ return false; },
+        draw: function(){
+          boardInner.innerHTML = "";
+          var cw = cwPx(), ch = cw * 1.42, gap = gapPx();
+          var totalW = 7 * cw + 6 * gap;
+          var wrap = document.createElement("div");
+          wrap.className = "pyr-wrap";
+          wrap.style.width = totalW + "px";
+          wrap.style.height = (ch + 6 * ch * 0.52) + "px";
+          for (var i = 0; i < 28; i++){
+            (function(idx, self){
+              var card = S.pyr[idx];
+              if (!card) return;
+              var pos = PYR_POS[idx];
+              var rowCards = pos.r + 1;
+              var span = rowCards * cw + (rowCards - 1) * gap;
+              var el = makeCardEl(card, {
+                loc: "pyr", pile: idx, index: 0,
+                selected: sel && sel.kind === "pyr" && sel.i === idx,
+                covered: !self.isFree(idx),
+                hintSrc: hintSrcIs("pyr", idx, 0),
+                hintDst: hintInfo && hintInfo.dst && hintInfo.dst.drop === "pyr" && hintInfo.dst.pile === idx
+              });
+              el.style.left = ((totalW - span) / 2 + pos.c * (cw + gap)) + "px";
+              el.style.top = (pos.r * ch * 0.52) + "px";
+              el.style.zIndex = pos.r + 1;
+              wrap.appendChild(el);
+            })(i, this);
+          }
+          boardInner.appendChild(wrap);
+          var row = document.createElement("div");
+          row.className = "stock-row";
+          row.appendChild(stockSlotEl(S.stock.length, S.waste.length > 0));
+          var w = this.wasteTop();
+          if (w){
+            var wSlot = makeSlot("waste", 0, null);
+            wSlot.classList.add("filled");
+            var wel = makeCardEl(w, {
+              loc: "waste", pile: 0, index: 0,
+              selected: sel && sel.kind === "waste",
+              hintSrc: hintSrcIs("waste", 0, 0)
+            });
+            wel.style.left = "0"; wel.style.top = "0";
+            wSlot.appendChild(wel);
+            row.appendChild(wSlot);
+          } else {
+            row.appendChild(makeSlot("waste", 0, null));
+          }
+          boardInner.appendChild(row);
+          var cap = document.createElement("div");
+          cap.className = "board-caption";
+          cap.textContent = "Cards left in the pyramid: " + this.cardsLeft() + " of 28";
+          boardInner.appendChild(cap);
+        },
+        findHint: function(){
+          var free = [];
+          for (var i = 0; i < 28; i++) if (this.isFree(i)) free.push(i);
+          var w = this.wasteTop();
+          for (var a = 0; a < free.length; a++){
+            if (S.pyr[free[a]].rank === 13)
+              return { src: { loc: "pyr", pile: free[a], index: 0 }, text: "The King clears all by itself — tap it." };
+            for (var b = a + 1; b < free.length; b++)
+              if (S.pyr[free[a]].rank + S.pyr[free[b]].rank === 13)
+                return { src: { loc: "pyr", pile: free[a], index: 0 }, dst: { drop: "pyr", pile: free[b] },
+                         text: "The " + cardName(S.pyr[free[a]]) + " and the " + cardName(S.pyr[free[b]]) + " add up to 13." };
+          }
+          if (w){
+            if (w.rank === 13) return { src: { loc: "waste", pile: 0, index: 0 }, text: "The King on the pile clears all by itself — tap it." };
+            for (var k = 0; k < free.length; k++)
+              if (S.pyr[free[k]].rank + w.rank === 13)
+                return { src: { loc: "waste", pile: 0, index: 0 }, dst: { drop: "pyr", pile: free[k] },
+                         text: "The " + cardName(w) + " and the " + cardName(S.pyr[free[k]]) + " add up to 13." };
+          }
+          if (S.stock.length) return { stock: true, text: "Turn over a new card from the pile." };
+          if (S.waste.length) return { stock: true, text: "Tap the empty pile to turn it over and go through it again." };
+          return null;
+        },
+        help:
+          '<ul class="help-list">' +
+          '<li><b>Goal:</b> clear every card off the pyramid.</li>' +
+          '<li><b>Tap two cards that add up to 13</b> and they both clear away: 6 + 7, 5 + 8, 4 + 9, 3 + 10, 2 + Jack, Ace + Queen.</li>' +
+          '<li><b>Kings are worth 13 all by themselves</b> — tap a King and it clears on its own.</li>' +
+          '<li><b>A card only counts when nothing is covering it.</b> Covered cards look dimmer. The bottom row is always uncovered.</li>' +
+          '<li><b>Tap the pile</b> to turn over a new card; the card on top of the turned-over pile can be paired with a pyramid card. When the pile runs out, tap it again to go through it once more.</li>' +
+          '<li><b>Stuck?</b> Tap <b>Hint</b> and the game will find a pair for you.</li>' +
+          '</ul>'
+      };
+
+      /* ================= TriPeaks ================= */
+      var PEAK_POS = [
+        { row: 0, x: 3 }, { row: 0, x: 9 }, { row: 0, x: 15 },
+        { row: 1, x: 2 }, { row: 1, x: 4 }, { row: 1, x: 8 }, { row: 1, x: 10 }, { row: 1, x: 14 }, { row: 1, x: 16 },
+        { row: 2, x: 1 }, { row: 2, x: 3 }, { row: 2, x: 5 }, { row: 2, x: 7 }, { row: 2, x: 9 }, { row: 2, x: 11 }, { row: 2, x: 13 }, { row: 2, x: 15 }, { row: 2, x: 17 },
+        { row: 3, x: 0 }, { row: 3, x: 2 }, { row: 3, x: 4 }, { row: 3, x: 6 }, { row: 3, x: 8 }, { row: 3, x: 10 }, { row: 3, x: 12 }, { row: 3, x: 14 }, { row: 3, x: 16 }, { row: 3, x: 18 }
+      ];
+      var PEAK_BLOCKERS = PEAK_POS.map(function(p, i){
+        var out = [];
+        PEAK_POS.forEach(function(q, j){ if (q.row === p.row + 1 && Math.abs(q.x - p.x) === 1) out.push(j); });
+        return out;
+      });
+      var TriPeaks = {
+        name: "TriPeaks",
+        blurb: "Clear three peaks, one card higher or lower at a time.",
+        cols: 10.5, cwmin: "26px", cwmax: "84px", gap: "clamp(3px, 1vw, 10px)",
+        art: "J♣",
+        intro: function(lv){ return "TriPeaks, Level " + lv + " — tap a card that is one higher or one lower than the card on the pile. Kings and Aces wrap around."; },
+        deal: function(lv){
+          var rng = mulberry32(seedFor("tripeaks", lv));
+          var deck = shuffle(freshDeck(), rng);
+          var peaks = [];
+          for (var i = 0; i < 28; i++){ var c = deck[i]; c.faceUp = (PEAK_POS[i].row === 3); peaks.push(c); }
+          var first = deck[28]; first.faceUp = true;
+          var stock = deck.slice(29);
+          for (var j = 0; j < stock.length; j++) stock[j].faceUp = false;
+          S = { peaks: peaks, stock: stock, waste: [first] };
+        },
+        uncovered: function(i){
+          var bl = PEAK_BLOCKERS[i];
+          for (var k = 0; k < bl.length; k++) if (S.peaks[bl[k]]) return false;
+          return true;
+        },
+        wasteTop: function(){ return S.waste[S.waste.length - 1]; },
+        cardsLeft: function(){ var n = 0; for (var i = 0; i < 28; i++) if (S.peaks[i]) n++; return n; },
+        flipNew: function(){
+          for (var i = 0; i < 28; i++)
+            if (S.peaks[i] && !S.peaks[i].faceUp && this.uncovered(i)) S.peaks[i].faceUp = true;
+        },
+        rankFits: function(card){
+          var w = this.wasteTop();
+          var d = Math.abs(card.rank - w.rank);
+          return d === 1 || d === 12;
+        },
+        tapCard: function(loc, pile){
+          if (loc !== "peak") return;
+          var card = S.peaks[pile];
+          if (!card) return;
+          if (!card.faceUp){ setMessage("That card is still covered — clear the cards overlapping it first."); render(); return; }
+          if (!this.rankFits(card)){
+            setMessage("That one doesn't play — it has to be one higher or one lower than the " + cardName(this.wasteTop()) + ".");
+            render(); return;
+          }
+          snapshot();
+          S.peaks[pile] = null;
+          card.faceUp = true;
+          S.waste.push(card);
+          score += 10;
+          moves++;
+          this.flipNew();
+          sel = null; hintInfo = null;
+          render();
+          if (this.cardsLeft() === 0) onWin(250);
+        },
+        tapSlot: function(drop){
+          if (drop !== "stock") return;
+          if (won) return;
+          if (S.stock.length){
+            snapshot();
+            var c = S.stock.pop(); c.faceUp = true; S.waste.push(c);
+            moves++; sel = null; hintInfo = null;
+            render();
+          } else {
+            setMessage("The pile is empty — the cards left on the peaks have to play on the " + cardName(this.wasteTop()) + ".");
+          }
+        },
+        dragInfo: function(){ return null; },
+        drop: function(){ return false; },
+        draw: function(){
+          boardInner.innerHTML = "";
+          var cw = cwPx(), ch = cw * 1.42, gap = gapPx();
+          var unit = (cw + gap) / 2;
+          var wrap = document.createElement("div");
+          wrap.className = "peaks-wrap";
+          wrap.style.width = (18 * unit + cw) + "px";
+          wrap.style.height = (ch + 3 * ch * 0.56) + "px";
+          for (var i = 0; i < 28; i++){
+            (function(idx){
+              var card = S.peaks[idx];
+              if (!card) return;
+              var pos = PEAK_POS[idx];
+              var el = makeCardEl(card, {
+                loc: "peak", pile: idx, index: 0,
+                hintSrc: hintSrcIs("peak", idx, 0)
+              });
+              el.style.left = (pos.x * unit) + "px";
+              el.style.top = (pos.row * ch * 0.56) + "px";
+              el.style.zIndex = pos.row + 1;
+              wrap.appendChild(el);
+            })(i);
+          }
+          boardInner.appendChild(wrap);
+          var row = document.createElement("div");
+          row.className = "stock-row";
+          row.appendChild(stockSlotEl(S.stock.length, false));
+          var wSlot = makeSlot("waste", 0, null);
+          wSlot.classList.add("filled");
+          var wel = makeCardEl(this.wasteTop(), { loc: "wasteTop", pile: 0, index: 0 });
+          wel.style.left = "0"; wel.style.top = "0";
+          wSlot.appendChild(wel);
+          row.appendChild(wSlot);
+          boardInner.appendChild(row);
+          var cap = document.createElement("div");
+          cap.className = "board-caption";
+          cap.textContent = "Cards left on the peaks: " + this.cardsLeft() + " of 28 · play one higher or lower than the " + cardName(this.wasteTop());
+          boardInner.appendChild(cap);
+        },
+        findHint: function(){
+          for (var i = 0; i < 28; i++){
+            var card = S.peaks[i];
+            if (card && card.faceUp && this.rankFits(card))
+              return { src: { loc: "peak", pile: i, index: 0 },
+                       text: "Play the " + cardName(card) + " on the " + cardName(this.wasteTop()) + "." };
+          }
+          if (S.stock.length) return { stock: true, text: "Turn over a new card from the pile." };
+          return null;
+        },
+        noMovesText: "No cards play and the pile is empty — tap Restart to try this level again, or pick another level.",
+        help:
+          '<ul class="help-list">' +
+          '<li><b>Goal:</b> clear all three peaks.</li>' +
+          '<li><b>Tap a face-up card that is one higher or one lower</b> than the card showing on the pile: on a 7 you can play a 6 or an 8, any suit.</li>' +
+          '<li><b>Kings and Aces wrap around</b> — on a King you can play a Queen or an Ace.</li>' +
+          '<li><b>A card turns face up</b> once the two cards overlapping it are cleared away. The bottom row starts face up.</li>' +
+          '<li><b>Tap the pile</b> when nothing plays to turn over a fresh card. There is no second pass through the pile, so use those cards wisely.</li>' +
+          '<li><b>Stuck?</b> Tap <b>Hint</b> and the game will point at a card that plays.</li>' +
+          '</ul>'
+      };
+
+      /* ================= Yukon ================= */
+      var Yukon = {
+        name: "Yukon",
+        blurb: "No card pile — every card is in the columns, and you can pick up any face-up card.",
+        cols: 7,
+        art: "9♥",
+        intro: function(lv){ return "Yukon, Level " + lv + " — no pile to draw from. Pick up any face-up card, with everything on top of it, and sort the columns out."; },
+        deal: function(lv){
+          var rng = mulberry32(seedFor("yukon", lv));
+          var deck = shuffle(freshDeck(), rng);
+          var tableau = [[],[],[],[],[],[],[]];
+          var k = 0, col, n, c;
+          for (col = 0; col < 7; col++)
+            for (n = 0; n <= col; n++){ c = deck[k++]; c.faceUp = (n === col); tableau[col].push(c); }
+          for (var round = 0; round < 4; round++)
+            for (col = 1; col < 7; col++){ c = deck[k++]; c.faceUp = true; tableau[col].push(c); }
+          S = { foundations: [[],[],[],[]], tableau: tableau };
+        },
+        tryMoveTo: function(s, destType, destPile){
+          var cards;
+          if (s.type === "foundation"){
+            var fp = S.foundations[s.pile];
+            if (!fp.length) return false;
+            cards = [fp[fp.length - 1]];
+          } else {
+            cards = S.tableau[s.pile].slice(s.index);
+          }
+          if (!cards.length) return false;
+          var moving = cards[0];
+          if (destType === "tableau"){
+            if (s.type === "tableau" && s.pile === destPile) return false;
+            var dest = S.tableau[destPile];
+            var destTop = dest.length ? dest[dest.length - 1] : null;
+            if (!canStackOnTableau(moving, destTop)) return false;
+            snapshot();
+            if (s.type === "foundation"){ S.foundations[s.pile].pop(); dest.push(moving); score = Math.max(0, score - 15); }
+            else { var moved = S.tableau[s.pile].splice(s.index, cards.length); for (var i = 0; i < moved.length; i++) dest.push(moved[i]); }
+            this.afterMove();
+            return true;
+          }
+          if (destType === "foundation"){
+            if (cards.length !== 1 || s.type === "foundation") return false;
+            var fi = foundationIndexFor(S.foundations, moving);
+            var target = (destPile !== undefined && destPile !== null) ? destPile : fi;
+            if (target < 0) return false;
+            if (S.foundations[target].length && S.foundations[target][0].suit !== moving.suit) return false;
+            if (!canStackOnFoundation(moving, S.foundations[target])) return false;
+            if (!S.foundations[target].length && fi >= 0 && S.foundations[fi].length) target = fi;
+            if (!canStackOnFoundation(moving, S.foundations[target])) return false;
+            snapshot();
+            S.tableau[s.pile].splice(s.index, 1);
+            S.foundations[target].push(moving);
+            score += 10;
+            this.afterMove();
+            return true;
+          }
+          return false;
+        },
+        afterMove: function(){
+          flipExposedStd();
+          moves++;
+          sel = null; hintInfo = null;
+          render();
+          if (stdFoundationTotal() === 52) onWin(500);
+        },
+        draw: function(){
+          boardInner.innerHTML = "";
+          var top = gridRow(7);
+          top.appendChild(spacerEl()); top.appendChild(spacerEl()); top.appendChild(spacerEl());
+          top.appendChild(renderFoundations(S.foundations, {
+            isSelected: function(idx){ return sel && sel.type === "foundation" && sel.pile === idx; }
+          }));
+          boardInner.appendChild(top);
+          var tab = gridTableau(7);
+          for (var col = 0; col < 7; col++){
+            tab.appendChild(renderColumn(S.tableau[col], col, {
+              isSelected: function(c, idx){ return sel && sel.type === "tableau" && sel.pile === c && sel.index === idx; }
+            }));
+          }
+          boardInner.appendChild(tab);
+        },
+        tapCard: function(loc, pile, index, cardId){
+          var now = Date.now();
+          var isDouble = lastTap.id === cardId && now - lastTap.time < 350;
+          lastTap = { id: cardId, time: now };
+          if (sel){
+            if (loc === "tableau"){
+              if (sel.type === "tableau" && sel.pile === pile && sel.index === index){ sel = null; render(); return; }
+              if (this.tryMoveTo(sel, "tableau", pile)){ setMessage("Nice move!"); return; }
+            }
+            if (loc === "foundation" && this.tryMoveTo(sel, "foundation", pile)){ setMessage("Nice move!"); return; }
+          }
+          if (loc === "foundation"){
+            var fp = S.foundations[pile];
+            if (!fp.length) return;
+            sel = (sel && sel.type === "foundation" && sel.pile === pile) ? null : { type: "foundation", pile: pile, index: fp.length - 1 };
+            render(); return;
+          }
+          if (loc === "tableau"){
+            var p = S.tableau[pile], card = p[index];
+            if (!card || !card.faceUp) return;
+            if (isDouble && index === p.length - 1){
+              if (this.tryMoveTo({ type: "tableau", pile: pile, index: index }, "foundation", foundationIndexFor(S.foundations, card))){ setMessage("Up it goes!"); return; }
+            }
+            sel = { type: "tableau", pile: pile, index: index };
+            render();
+          }
+        },
+        tapSlot: function(drop, pile){
+          if (!sel) return;
+          if (drop === "tableau" && this.tryMoveTo(sel, "tableau", pile)){ setMessage("Nice move!"); return; }
+          if (drop === "foundation" && this.tryMoveTo(sel, "foundation", pile)){ setMessage("Nice move!"); return; }
+          setMessage("That card can't go there. Tap a different spot, or tap the card again to put it back.");
+          render();
+        },
+        dragInfo: function(loc, pile, index){
+          if (loc === "foundation") return S.foundations[pile].length ? { sel: { type: "foundation", pile: pile, index: S.foundations[pile].length - 1 }, count: 1 } : null;
+          if (loc === "tableau"){
+            var p = S.tableau[pile];
+            if (!p[index] || !p[index].faceUp) return null;
+            return { sel: { type: "tableau", pile: pile, index: index }, count: p.length - index };
+          }
+          return null;
+        },
+        drop: function(s, target){
+          if (target.kind === "card" && target.loc === "tableau") return this.tryMoveTo(s, "tableau", target.pile);
+          if (target.kind === "card" && target.loc === "foundation") return this.tryMoveTo(s, "foundation", target.pile);
+          if (target.kind === "slot" && target.drop === "tableau") return this.tryMoveTo(s, "tableau", target.pile);
+          if (target.kind === "slot" && target.drop === "foundation") return this.tryMoveTo(s, "foundation", target.pile);
+          return false;
+        },
+        findHint: function(){
+          var i, j;
+          for (i = 0; i < 7; i++){
+            var p = S.tableau[i];
+            if (!p.length) continue;
+            var top = p[p.length - 1];
+            var fi = foundationIndexFor(S.foundations, top);
+            if (fi >= 0 && canStackOnFoundation(top, S.foundations[fi]))
+              return { src: { loc: "tableau", pile: i, index: p.length - 1 }, dst: { drop: "foundation", pile: fi }, text: "Move the " + cardName(top) + " up to the top pile." };
+          }
+          var best = null;
+          for (i = 0; i < 7; i++){
+            var src = S.tableau[i];
+            for (var idx = 0; idx < src.length; idx++){
+              if (!src[idx].faceUp) continue;
+              var moving = src[idx];
+              for (j = 0; j < 7; j++){
+                if (j === i) continue;
+                var dest = S.tableau[j];
+                var dTop = dest.length ? dest[dest.length - 1] : null;
+                if (!canStackOnTableau(moving, dTop)) continue;
+                if (!dTop && idx === 0) continue;
+                var flips = idx > 0 && !src[idx - 1].faceUp;
+                var cand = { src: { loc: "tableau", pile: i, index: idx }, dst: { drop: "tableau", pile: j },
+                             text: "Move the " + cardName(moving) + " onto the " + (dTop ? cardName(dTop) : "empty column") + "." };
+                if (flips) return cand;
+                if (!best) best = cand;
+              }
+            }
+          }
+          return best;
+        },
+        canAuto: function(){
+          for (var i = 0; i < 7; i++)
+            for (var j = 0; j < S.tableau[i].length; j++)
+              if (!S.tableau[i][j].faceUp) return false;
+          return true;
+        },
+        autoStep: function(){ return stdAutoStep(); },
+        help:
+          '<ul class="help-list">' +
+          '<li><b>Goal:</b> build all four piles in the top-right from Ace up to King, one pile for each suit.</li>' +
+          '<li><b>There is no card pile</b> — every card is dealt into the columns.</li>' +
+          '<li><b>The friendly part:</b> you can pick up <i>any</i> face-up card, and everything sitting on top of it comes along — the cards in between do not have to be in order.</li>' +
+          '<li><b>Where a card lands</b> still follows the usual rule: down one rank, taking turns red and black. Only a King can fill an empty column.</li>' +
+          '<li><b>Double-tap</b> a card to send it to a top pile if it fits. Tap <b>Hint</b> for an idea any time.</li>' +
+          '</ul>'
+      };
+
+      /* ================= Registry ================= */
+      var GAMES = {
+        klondike: Klondike,
+        spider: Spider,
+        freecell: FreeCell,
+        pyramid: Pyramid,
+        tripeaks: TriPeaks,
+        yukon: Yukon
+      };
+      var GAME_ORDER = ["klondike", "spider", "freecell", "pyramid", "tripeaks", "yukon"];
+      GAME_ORDER.forEach(function(id){ progress[id] = { level: 1, done: {} }; });
+
+      /* ---------------- Tap to move (all games) ---------------- */
+      boardEl.addEventListener("click", function(e){
+        if (Date.now() - lastDragEnd < 150) return;
+        var game = GAMES[currentId];
+        var cardEl = e.target.closest(".card");
+        if (cardEl && cardEl.dataset.loc){
+          game.tapCard(cardEl.dataset.loc, pi(cardEl.dataset.pile), pi(cardEl.dataset.index), cardEl.dataset.cardId);
+          return;
+        }
+        var dropEl = e.target.closest("[data-drop]");
+        if (dropEl) game.tapSlot(dropEl.dataset.drop, pi(dropEl.dataset.pile));
+      });
+
+      /* ---------------- Dragging (column games) ---------------- */
       var drag = null;
       boardEl.addEventListener("pointerdown", function(e){
+        var game = GAMES[currentId];
+        if (!game.dragInfo) return;
         var cardEl = e.target.closest(".card");
         if (!cardEl || !cardEl.dataset.loc) return;
         var loc = cardEl.dataset.loc;
-        if (loc === "waste" && !waste.length) return;
-        var pile = parseInt(cardEl.dataset.pile || "0", 10);
-        var index = parseInt(cardEl.dataset.index || "0", 10);
-        var sel = null;
-        if (loc === "waste") sel = { type: "waste" };
-        else if (loc === "foundation") sel = { type: "foundation", pile: pile, index: foundations[pile].length - 1 };
-        else {
-          if (!tableau[pile][index] || !tableau[pile][index].faceUp) return;
-          if (!validTableauSequence(tableau[pile], index)) return;
-          sel = { type: "tableau", pile: pile, index: index };
-        }
-        // collect the stack's elements
+        var pile = pi(cardEl.dataset.pile), index = pi(cardEl.dataset.index);
+        var info = game.dragInfo(loc, pile, index);
+        if (!info) return;
         var els = [cardEl];
-        if (sel.type === "tableau"){
-          var colEl = cardEl.parentElement;
-          for (var i = index + 1; i < tableau[pile].length; i++){
-            var sib = colEl.querySelector('[data-index="' + i + '"]');
-            if (sib) els.push(sib);
-          }
+        if (info.count > 1){
+          var parent = cardEl.parentElement;
+          var kids = parent.querySelectorAll(".card");
+          kids.forEach(function(k){
+            if (k !== cardEl && k.dataset.loc === loc && pi(k.dataset.pile) === pile && pi(k.dataset.index) > index) els.push(k);
+          });
+          els.sort(function(a, b){ return pi(a.dataset.index) - pi(b.dataset.index); });
         }
-        drag = { sel: sel, els: els, startX: e.clientX, startY: e.clientY, active: false, pointerId: e.pointerId };
+        drag = { sel: info.sel, els: els, startX: e.clientX, startY: e.clientY, active: false, pointerId: e.pointerId, lastX: e.clientX, lastY: e.clientY };
       });
       boardEl.addEventListener("pointermove", function(e){
         if (!drag || e.pointerId !== drag.pointerId) return;
@@ -867,36 +2045,79 @@
           drag.lastX = e.clientX; drag.lastY = e.clientY;
         }
       });
-      function endDrag(e){
+      function endDrag(){
         if (!drag) return;
-        var wasActive = drag.active, sel = drag.sel, x = drag.lastX, y = drag.lastY;
+        var wasActive = drag.active, s = drag.sel, x = drag.lastX, y = drag.lastY;
         var els = drag.els; drag = null;
-        if (!wasActive) return; // it was a tap — the click handler will take care of it
+        if (!wasActive) return;
+        lastDragEnd = Date.now();
         els.forEach(function(el){ el.classList.remove("dragging"); el.style.transform = ""; });
-        // find drop target under the finger
         var target = document.elementFromPoint(x, y);
-        var dropEl = target ? target.closest("[data-drop]") : null;
-        var cardEl = target ? target.closest(".card") : null;
         var done = false;
-        if (cardEl && cardEl.dataset.loc === "tableau") done = tryMoveTo(sel, "tableau", parseInt(cardEl.dataset.pile, 10));
-        else if (cardEl && cardEl.dataset.loc === "foundation") done = tryMoveTo(sel, "foundation", parseInt(cardEl.dataset.pile, 10));
-        else if (dropEl && dropEl.dataset.drop === "tableau") done = tryMoveTo(sel, "tableau", parseInt(dropEl.dataset.idx, 10));
-        else if (dropEl && dropEl.dataset.drop === "foundation") done = tryMoveTo(sel, "foundation", parseInt(dropEl.dataset.idx, 10));
+        if (target){
+          var cardEl = target.closest(".card");
+          var dropEl = target.closest("[data-drop]");
+          if (cardEl && cardEl.dataset.loc) done = GAMES[currentId].drop(s, { kind: "card", loc: cardEl.dataset.loc, pile: pi(cardEl.dataset.pile), index: pi(cardEl.dataset.index) });
+          else if (dropEl) done = GAMES[currentId].drop(s, { kind: "slot", drop: dropEl.dataset.drop, pile: pi(dropEl.dataset.pile) });
+        }
         if (done) setMessage("Nice move!");
         else render();
       }
       boardEl.addEventListener("pointerup", endDrag);
-      boardEl.addEventListener("pointercancel", function(){ if (drag){ drag.els.forEach(function(el){ el.classList.remove("dragging"); el.style.transform = ""; }); drag = null; render(); } });
+      boardEl.addEventListener("pointercancel", function(){
+        if (drag){ drag.els.forEach(function(el){ el.classList.remove("dragging"); el.style.transform = ""; }); drag = null; render(); }
+      });
 
       /* ---------------- Controls ---------------- */
       document.getElementById("undoBtn").addEventListener("click", undo);
       document.getElementById("hintBtn").addEventListener("click", showHint);
-      document.getElementById("restartBtn").addEventListener("click", function(){ newGame(level); setMessage("Same level, fresh start. You've got this!"); });
       document.getElementById("autoBtn").addEventListener("click", autoFinish);
-      document.getElementById("prevBtn").addEventListener("click", function(){ if (level > 1) newGame(level - 1); });
-      document.getElementById("nextBtn").addEventListener("click", function(){ if (level < MAX_LEVEL) newGame(level + 1); });
+      document.getElementById("restartBtn").addEventListener("click", function(){
+        startGame(currentId, progress[currentId].level);
+        setMessage("Same level, fresh start. You've got this!");
+      });
+      document.getElementById("prevBtn").addEventListener("click", function(){
+        var lv = progress[currentId].level;
+        if (lv > 1) startGame(currentId, lv - 1);
+      });
+      document.getElementById("nextBtn").addEventListener("click", function(){
+        var lv = progress[currentId].level;
+        if (lv < MAX_LEVEL) startGame(currentId, lv + 1);
+      });
 
-      /* level picker */
+      /* ---------------- Games menu ---------------- */
+      var gamesOverlay = document.getElementById("gamesOverlay");
+      var gamesGrid = document.getElementById("gamesGrid");
+      function buildGamesMenu(){
+        gamesGrid.innerHTML = "";
+        GAME_ORDER.forEach(function(id){
+          var g = GAMES[id], P = progress[id];
+          var doneCount = Object.keys(P.done).length;
+          var b = document.createElement("button");
+          b.className = "game-tile" + (id === currentId ? " current" : "");
+          var artParts = g.art.split("");
+          var rank = artParts[0], sym = artParts.slice(1).join("");
+          var redCls = (sym === "♥" || sym === "♦") ? " red" : "";
+          b.innerHTML =
+            '<span class="t-art"><span class="mini-card"></span>' +
+            '<span class="mini-card face' + redCls + '">' + rank + sym + '</span>' +
+            '<span class="mini-card"></span></span>' +
+            '<span class="t-name">' + g.name + '</span>' +
+            '<span class="t-blurb">' + g.blurb + '</span>' +
+            '<span class="t-prog">' + (id === currentId ? "▶ You're playing this one · " : "") +
+            (doneCount ? "⭐ " + doneCount + " of 500 levels finished" : "500 levels") + '</span>';
+          b.addEventListener("click", function(){
+            gamesOverlay.classList.remove("open");
+            if (id !== currentId) startGame(id, progress[id].level);
+          });
+          gamesGrid.appendChild(b);
+        });
+      }
+      document.getElementById("gamesBtn").addEventListener("click", function(){ buildGamesMenu(); gamesOverlay.classList.add("open"); });
+      document.getElementById("closeGamesBtn").addEventListener("click", function(){ gamesOverlay.classList.remove("open"); });
+      gamesOverlay.addEventListener("click", function(e){ if (e.target === gamesOverlay) gamesOverlay.classList.remove("open"); });
+
+      /* ---------------- Level picker ---------------- */
       var levelOverlay = document.getElementById("levelOverlay");
       var levelGrid = document.getElementById("levelGrid");
       (function buildGrid(){
@@ -904,33 +2125,40 @@
           var b = document.createElement("button");
           b.dataset.level = i;
           b.innerHTML = i + "<small></small>";
-          b.addEventListener("click", function(){ levelOverlay.classList.remove("open"); newGame(parseInt(this.dataset.level, 10)); });
+          b.addEventListener("click", function(){ levelOverlay.classList.remove("open"); startGame(currentId, parseInt(this.dataset.level, 10)); });
           levelGrid.appendChild(b);
         }
       })();
       function refreshGrid(){
-        var doneCount = Object.keys(completed).length;
+        var P = progress[currentId];
+        var doneCount = Object.keys(P.done).length;
+        document.getElementById("levelPickerTitle").textContent = "Pick a level — " + GAMES[currentId].name;
         document.getElementById("progressLine").textContent =
           doneCount === 0 ? "No levels finished yet this visit — your first star is waiting!" :
           "⭐ " + doneCount + " of 500 levels finished this visit. Lovely work!";
         levelGrid.querySelectorAll("button").forEach(function(b){
           var lv = parseInt(b.dataset.level, 10);
-          b.classList.toggle("done", !!completed[lv]);
-          b.classList.toggle("current", lv === level);
-          b.querySelector("small").textContent = completed[lv] ? "⭐ done" : (lv === level ? "playing" : "");
+          b.classList.toggle("done", !!P.done[lv]);
+          b.classList.toggle("current", lv === P.level);
+          b.querySelector("small").textContent = P.done[lv] ? "⭐ done" : (lv === P.level ? "playing" : "");
         });
       }
-      document.getElementById("levelBtn").addEventListener("click", function(){ refreshGrid(); document.getElementById("jumpInput").value = level; levelOverlay.classList.add("open"); });
+      document.getElementById("levelBtn").addEventListener("click", function(){ refreshGrid(); document.getElementById("jumpInput").value = progress[currentId].level; levelOverlay.classList.add("open"); });
       document.getElementById("closeLevelsBtn").addEventListener("click", function(){ levelOverlay.classList.remove("open"); });
       document.getElementById("jumpBtn").addEventListener("click", function(){
         var v = parseInt(document.getElementById("jumpInput").value, 10);
-        if (v >= 1 && v <= MAX_LEVEL){ levelOverlay.classList.remove("open"); newGame(v); }
+        if (v >= 1 && v <= MAX_LEVEL){ levelOverlay.classList.remove("open"); startGame(currentId, v); }
       });
       levelOverlay.addEventListener("click", function(e){ if (e.target === levelOverlay) levelOverlay.classList.remove("open"); });
 
-      /* help + draw setting */
+      /* ---------------- Help ---------------- */
       var helpOverlay = document.getElementById("helpOverlay");
-      document.getElementById("helpBtn").addEventListener("click", function(){ helpOverlay.classList.add("open"); });
+      document.getElementById("helpBtn").addEventListener("click", function(){
+        document.getElementById("helpTitle").textContent = "How to play — " + GAMES[currentId].name;
+        document.getElementById("helpBody").innerHTML = GAMES[currentId].help;
+        document.getElementById("drawRow").style.display = currentId === "klondike" ? "" : "none";
+        helpOverlay.classList.add("open");
+      });
       document.getElementById("closeHelpBtn").addEventListener("click", function(){ helpOverlay.classList.remove("open"); });
       helpOverlay.addEventListener("click", function(e){ if (e.target === helpOverlay) helpOverlay.classList.remove("open"); });
       function setDraw(n){
@@ -941,14 +2169,20 @@
       document.getElementById("draw1Btn").addEventListener("click", function(){ setDraw(1); });
       document.getElementById("draw3Btn").addEventListener("click", function(){ setDraw(3); });
 
-      /* win overlay */
-      document.getElementById("nextLevelBtn").addEventListener("click", function(){ document.getElementById("winOverlay").classList.remove("open"); newGame(level + 1); });
-      document.getElementById("replayBtn").addEventListener("click", function(){ document.getElementById("winOverlay").classList.remove("open"); newGame(level); });
+      /* ---------------- Win overlay ---------------- */
+      document.getElementById("nextLevelBtn").addEventListener("click", function(){
+        document.getElementById("winOverlay").classList.remove("open");
+        startGame(currentId, progress[currentId].level + 1);
+      });
+      document.getElementById("replayBtn").addEventListener("click", function(){
+        document.getElementById("winOverlay").classList.remove("open");
+        startGame(currentId, progress[currentId].level);
+      });
       document.getElementById("closeWinBtn").addEventListener("click", function(){ document.getElementById("winOverlay").classList.remove("open"); });
 
       window.addEventListener("resize", function(){ render(); });
 
-      newGame(1);
+      startGame("klondike", 1);
     </script>
   </body>
 </html>
