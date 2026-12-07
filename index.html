@@ -374,7 +374,8 @@
          Six games — Klondike, Spider, FreeCell, Pyramid, TriPeaks, Yukon —
          each with 500 levels. A level number is the seed for its shuffle,
          so Level 42 is always the same deal, on every visit.
-         Progress (finished levels) is kept for this visit only. */
+         Progress (finished levels) is saved on this iPad, so stars and
+         levels are still there on the next visit. */
 
       var SUITS = [
         { sym: "♠", color: "black", name: "Spades" },
@@ -387,6 +388,29 @@
 
       var currentId = "klondike";
       var progress = {};           // gameId -> { level, done: {} }
+      var SAVE_KEY = "nana-solitaire-progress-v1";
+      function saveProgress(){
+        try { localStorage.setItem(SAVE_KEY, JSON.stringify({ currentId: currentId, progress: progress })); } catch (e) {}
+      }
+      function loadProgress(){
+        try {
+          var raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return;
+          var saved = JSON.parse(raw);
+          if (!saved || typeof saved !== "object") return;
+          if (saved.currentId && GAMES[saved.currentId]) currentId = saved.currentId;
+          if (saved.progress) GAME_ORDER.forEach(function(id){
+            var sp = saved.progress[id];
+            if (!sp || typeof sp !== "object") return;
+            var lv = parseInt(sp.level, 10);
+            if (lv >= 1 && lv <= MAX_LEVEL) progress[id].level = lv;
+            if (sp.done && typeof sp.done === "object") Object.keys(sp.done).forEach(function(k){
+              var n = parseInt(k, 10);
+              if (n >= 1 && n <= MAX_LEVEL && sp.done[k]) progress[id].done[n] = true;
+            });
+          });
+        } catch (e) {}
+      }
       var S = null;                // active game's state (plain data, JSON-safe)
       var sel = null;              // active game's current selection
       var undoStack = [];
@@ -484,6 +508,7 @@
         if (won) return;
         won = true; playing = false;
         progress[currentId].done[progress[currentId].level] = true;
+        saveProgress();
         score += bonus;
         render();
         celebrate();
@@ -728,6 +753,7 @@
         var P = progress[id];
         lv = Math.min(MAX_LEVEL, Math.max(1, lv || P.level || 1));
         P.level = lv;
+        saveProgress();
         moves = 0; score = 0; seconds = 0; won = false; playing = true;
         sel = null; hintInfo = null; undoStack = [];
         var g = GAMES[id];
@@ -2134,8 +2160,8 @@
         var doneCount = Object.keys(P.done).length;
         document.getElementById("levelPickerTitle").textContent = "Pick a level — " + GAMES[currentId].name;
         document.getElementById("progressLine").textContent =
-          doneCount === 0 ? "No levels finished yet this visit — your first star is waiting!" :
-          "⭐ " + doneCount + " of 500 levels finished this visit. Lovely work!";
+          doneCount === 0 ? "No levels finished yet — your first star is waiting!" :
+          "⭐ " + doneCount + " of 500 levels finished. Lovely work!";
         levelGrid.querySelectorAll("button").forEach(function(b){
           var lv = parseInt(b.dataset.level, 10);
           b.classList.toggle("done", !!P.done[lv]);
@@ -2182,7 +2208,8 @@
 
       window.addEventListener("resize", function(){ render(); });
 
-      startGame("klondike", 1);
+      loadProgress();
+      startGame(currentId, progress[currentId].level);
     </script>
   </body>
 </html>
